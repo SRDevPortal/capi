@@ -1,0 +1,98 @@
+{
+  "doctype": "DocType",
+  "name": "CAPI Invoice Trigger",
+  "module": "CAPI",
+  "engine": "InnoDB",
+  "issingle": 0,
+  "istable": 0,
+  "field_order": [
+    "sales_invoice",
+    "source_doctype",
+    "source_name",
+    "source_event",
+    "occurred_at",
+    "status",
+    "conversion_event",
+    "detail",
+    "observed_status",
+    "observed_outstanding",
+    "observed_docstatus"
+  ],
+  "fields": [
+    {
+      "fieldname": "sales_invoice",
+      "fieldtype": "Link",
+      "label": "Sales Invoice",
+      "options": "Sales Invoice",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "source_doctype",
+      "fieldtype": "Data",
+      "label": "Source Doctype"
+    },
+    {
+      "fieldname": "source_name",
+      "fieldtype": "Data",
+      "label": "Source Name"
+    },
+    {
+      "fieldname": "source_event",
+      "fieldtype": "Data",
+      "label": "Source Event"
+    },
+    {
+      "fieldname": "occurred_at",
+      "fieldtype": "Datetime",
+      "label": "Occurred At"
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Pending\nProcessed\nFailed",
+      "default": "Pending",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "conversion_event",
+      "fieldtype": "Link",
+      "label": "Conversion Event",
+      "options": "CAPI Conversion Event"
+    },
+    {
+      "fieldname": "detail",
+      "fieldtype": "Small Text",
+      "label": "Detail"
+    },
+    {
+      "fieldname": "observed_status",
+      "fieldtype": "Data",
+      "label": "observed status"
+    },
+    {
+      "fieldname": "observed_outstanding",
+      "fieldtype": "Currency",
+      "label": "observed outstanding"
+    },
+    {
+      "fieldname": "observed_docstatus",
+      "fieldtype": "Int",
+      "label": "observed docstatus"
+    }
+  ],
+  "track_changes": 1,
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "report": 1,
+      "export": 0
+    }
+  ],
+  "autoname": "hash"
+}

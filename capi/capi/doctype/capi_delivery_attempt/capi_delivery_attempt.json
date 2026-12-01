@@ -1,0 +1,106 @@
+{
+  "doctype": "DocType",
+  "name": "CAPI Delivery Attempt",
+  "module": "CAPI",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "fields": [
+    {
+      "fieldname": "conversion_event",
+      "label": "Conversion Event",
+      "fieldtype": "Link",
+      "options": "CAPI Conversion Event"
+    },
+    {
+      "fieldname": "destination",
+      "label": "Destination",
+      "fieldtype": "Link",
+      "options": "CAPI Destination",
+      "reqd": 1
+    },
+    {
+      "fieldname": "delivery_transport",
+      "label": "Delivery Transport",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "delivery_mode",
+      "label": "Delivery Mode",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "event_id",
+      "label": "Event ID",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "started_at",
+      "label": "Started At",
+      "fieldtype": "Datetime"
+    },
+    {
+      "fieldname": "finished_at",
+      "label": "Finished At",
+      "fieldtype": "Datetime"
+    },
+    {
+      "fieldname": "status",
+      "label": "Status",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "configuration_fingerprint",
+      "label": "Configuration Fingerprint",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "response_summary",
+      "label": "Response Summary",
+      "fieldtype": "Code",
+      "options": "JSON"
+    },
+    {
+      "fieldname": "attempt_kind",
+      "label": "Attempt Kind",
+      "fieldtype": "Data",
+      "default": "Delivery"
+    },
+    {
+      "fieldname": "recorded_by",
+      "label": "Recorded By",
+      "fieldtype": "Link",
+      "options": "User"
+    },
+    {
+      "fieldname": "reconciliation_reason",
+      "label": "Reconciliation Reason",
+      "fieldtype": "Small Text"
+    }
+  ],
+  "field_order": [
+    "conversion_event",
+    "destination",
+    "delivery_transport",
+    "delivery_mode",
+    "event_id",
+    "started_at",
+    "finished_at",
+    "status",
+    "configuration_fingerprint",
+    "response_summary",
+    "attempt_kind",
+    "recorded_by",
+    "reconciliation_reason"
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "report": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 0
+    }
+  ]
+}

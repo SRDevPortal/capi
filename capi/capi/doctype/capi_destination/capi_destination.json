@@ -1,0 +1,259 @@
+{
+  "doctype": "DocType",
+  "name": "CAPI Destination",
+  "module": "CAPI",
+  "engine": "InnoDB",
+  "issingle": 0,
+  "istable": 0,
+  "field_order": [
+    "destination_name",
+    "page_id",
+    "identity_column",
+    "delivery_transport",
+    "enabled",
+    "connection_section",
+    "make_webhook_url",
+    "access_token",
+    "meta_assets_section",
+    "waba_id",
+    "dataset_id",
+    "meta_assets_column",
+    "graph_version",
+    "optional_section",
+    "matching_policy",
+    "content_name",
+    "optional_column",
+    "make_api_key",
+    "business_id",
+    "testing_section",
+    "test_event_code",
+    "status_section",
+    "verification_status",
+    "verification_detail",
+    "verified_at",
+    "status_column",
+    "transport_test_status",
+    "transport_test_detail",
+    "transport_test_at",
+    "transport_test_fingerprint",
+    "configuration_revision"
+  ],
+  "fields": [
+    {
+      "fieldname": "destination_name",
+      "fieldtype": "Data",
+      "label": "Destination Name",
+      "reqd": 1,
+      "unique": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "default": "0"
+    },
+    {
+      "fieldname": "business_id",
+      "fieldtype": "Data",
+      "label": "Business Portfolio ID",
+      "hidden": 1,
+      "description": "Retained for compatibility; not used for conversion delivery."
+    },
+    {
+      "fieldname": "page_id",
+      "fieldtype": "Data",
+      "label": "Page ID",
+      "mandatory_depends_on": "eval:doc.delivery_transport === 'Make Webhook' || doc.matching_policy === 'Prefer CTWA, allow hashed matching'"
+    },
+    {
+      "fieldname": "waba_id",
+      "fieldtype": "Data",
+      "label": "WABA ID",
+      "mandatory_depends_on": "eval:doc.delivery_transport !== 'Make Webhook' || doc.matching_policy === 'CTWA required'",
+      "description": "Required for CTWA matching or Direct Meta."
+    },
+    {
+      "fieldname": "dataset_id",
+      "fieldtype": "Data",
+      "label": "Dataset ID",
+      "description": "Optional for Make; required for Direct Meta.",
+      "mandatory_depends_on": "eval:doc.delivery_transport !== 'Make Webhook'"
+    },
+    {
+      "fieldname": "graph_version",
+      "fieldtype": "Data",
+      "label": "API Version",
+      "default": "v21.0",
+      "depends_on": "eval:doc.delivery_transport !== 'Make Webhook'",
+      "mandatory_depends_on": "eval:doc.delivery_transport !== 'Make Webhook'"
+    },
+    {
+      "fieldname": "access_token",
+      "fieldtype": "Password",
+      "length": 4096,
+      "label": "Access Token",
+      "depends_on": "eval:doc.delivery_transport !== 'Make Webhook'",
+      "mandatory_depends_on": "eval:doc.delivery_transport !== 'Make Webhook'"
+    },
+    {
+      "fieldname": "test_event_code",
+      "fieldtype": "Data",
+      "label": "Test Event Code",
+      "description": "Used only in Meta Test Events mode and explicit synthetic tests."
+    },
+    {
+      "fieldname": "verification_status",
+      "fieldtype": "Select",
+      "label": "Verification Status",
+      "options": "Unverified\nConfigured\nVerified\nFailed",
+      "default": "Unverified",
+      "read_only": 1
+    },
+    {
+      "fieldname": "verification_detail",
+      "fieldtype": "Small Text",
+      "label": "Verification Detail",
+      "read_only": 1
+    },
+    {
+      "fieldname": "verified_at",
+      "fieldtype": "Datetime",
+      "label": "Verified At",
+      "read_only": 1
+    },
+    {
+      "fieldname": "delivery_transport",
+      "label": "Send Via",
+      "fieldtype": "Select",
+      "options": "Direct Meta\nMake Webhook",
+      "default": "Make Webhook",
+      "reqd": 1
+    },
+    {
+      "fieldname": "matching_policy",
+      "label": "Customer Matching",
+      "fieldtype": "Select",
+      "options": "CTWA required\nPrefer CTWA, allow hashed matching",
+      "default": "Prefer CTWA, allow hashed matching",
+      "reqd": 1
+    },
+    {
+      "fieldname": "content_name",
+      "label": "Content Name",
+      "fieldtype": "Data",
+      "description": "Optional neutral label, such as Order."
+    },
+    {
+      "fieldname": "make_webhook_url",
+      "label": "Webhook URL",
+      "fieldtype": "Password",
+      "length": 2048,
+      "depends_on": "eval:doc.delivery_transport === 'Make Webhook'",
+      "mandatory_depends_on": "eval:doc.delivery_transport === 'Make Webhook'"
+    },
+    {
+      "fieldname": "make_api_key",
+      "label": "Webhook API Key",
+      "fieldtype": "Password",
+      "length": 512,
+      "depends_on": "eval:doc.delivery_transport === 'Make Webhook'",
+      "description": "Leave blank if your webhook has no API key."
+    },
+    {
+      "fieldname": "transport_test_status",
+      "label": "Transport Test Status",
+      "fieldtype": "Select",
+      "options": "Not Tested\nVerified\nFailed",
+      "default": "Not Tested",
+      "read_only": 1
+    },
+    {
+      "fieldname": "transport_test_detail",
+      "label": "Transport Test Detail",
+      "fieldtype": "Small Text",
+      "read_only": 1
+    },
+    {
+      "fieldname": "transport_test_at",
+      "label": "Transport Tested At",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "transport_test_fingerprint",
+      "label": "Verified Configuration Fingerprint",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "configuration_revision",
+      "label": "Configuration Revision",
+      "fieldtype": "Int",
+      "default": "0",
+      "read_only": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "identity_column",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "connection_section",
+      "fieldtype": "Section Break",
+      "label": "Connection"
+    },
+    {
+      "fieldname": "meta_assets_section",
+      "fieldtype": "Section Break",
+      "label": "Meta Account",
+      "hidden": 1
+    },
+    {
+      "fieldname": "meta_assets_column",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "optional_section",
+      "fieldtype": "Section Break",
+      "label": "More Options",
+      "hidden": 1
+    },
+    {
+      "fieldname": "optional_column",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "testing_section",
+      "fieldtype": "Section Break",
+      "label": "Testing",
+      "hidden": 1
+    },
+    {
+      "fieldname": "status_section",
+      "fieldtype": "Section Break",
+      "label": "Delivery Status",
+      "collapsible": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "status_column",
+      "fieldtype": "Column Break"
+    }
+  ],
+  "track_changes": 1,
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 0,
+      "report": 1,
+      "export": 0
+    }
+  ],
+  "autoname": "field:destination_name",
+  "title_field": "destination_name"
+}

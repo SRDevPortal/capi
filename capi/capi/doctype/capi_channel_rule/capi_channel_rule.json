@@ -1,0 +1,41 @@
+{
+  "doctype": "DocType",
+  "name": "CAPI Channel Rule",
+  "module": "CAPI",
+  "engine": "InnoDB",
+  "issingle": 0,
+  "istable": 1,
+  "field_order": [
+    "order_source",
+    "encounter_place",
+    "channel"
+  ],
+  "fields": [
+    {
+      "fieldname": "order_source",
+      "fieldtype": "Link",
+      "label": "Order Source",
+      "reqd": 1,
+      "in_list_view": 1,
+      "options": "SR Lead Source"
+    },
+    {
+      "fieldname": "encounter_place",
+      "fieldtype": "Select",
+      "label": "Encounter Place",
+      "reqd": 1,
+      "in_list_view": 1,
+      "options": "\nOnline\nOPD"
+    },
+    {
+      "fieldname": "channel",
+      "fieldtype": "Select",
+      "label": "Channel",
+      "options": "WhatsApp\nPhone\nPhysical Store\nWebsite",
+      "reqd": 1,
+      "in_list_view": 1
+    }
+  ],
+  "track_changes": 1,
+  "permissions": []
+}

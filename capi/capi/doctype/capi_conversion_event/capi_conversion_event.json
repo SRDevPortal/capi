@@ -1,0 +1,160 @@
+{
+  "doctype": "DocType",
+  "name": "CAPI Conversion Event",
+  "module": "CAPI",
+  "engine": "InnoDB",
+  "issingle": 0,
+  "istable": 0,
+  "field_order": [
+    "sales_invoice",
+    "customer",
+    "source_encounter",
+    "destination",
+    "status",
+    "delivery_mode",
+    "matching_method",
+    "delivery_transport",
+    "occurred_at",
+    "event_id",
+    "conversion_channel",
+    "amount",
+    "detail",
+    "payload_snapshot",
+    "mapping_diagnostics",
+    "attribution_snapshot",
+    "destination_snapshot",
+    "configuration_snapshot",
+    "response_summary"
+  ],
+  "fields": [
+    {
+      "fieldname": "sales_invoice",
+      "fieldtype": "Link",
+      "label": "Sales Invoice",
+      "options": "Sales Invoice",
+      "reqd": 1,
+      "unique": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "customer",
+      "fieldtype": "Link",
+      "label": "Customer",
+      "options": "Customer"
+    },
+    {
+      "fieldname": "source_encounter",
+      "fieldtype": "Link",
+      "label": "Source Encounter",
+      "options": "Patient Encounter"
+    },
+    {
+      "fieldname": "destination",
+      "fieldtype": "Link",
+      "label": "Destination",
+      "options": "CAPI Destination",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Pending\nSending\nMeta Accepted\nFailed\nUnknown\nSkipped\nTested\nWebhook Accepted\nLocal Preview\nTest Warning",
+      "default": "Pending",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "delivery_mode",
+      "fieldtype": "Select",
+      "label": "Delivery Mode",
+      "options": "Local Preview\nMeta Test Events\nLive"
+    },
+    {
+      "fieldname": "occurred_at",
+      "fieldtype": "Datetime",
+      "label": "Occurred At"
+    },
+    {
+      "fieldname": "event_id",
+      "fieldtype": "Data",
+      "label": "Event Id"
+    },
+    {
+      "fieldname": "conversion_channel",
+      "fieldtype": "Data",
+      "label": "Conversion Channel"
+    },
+    {
+      "fieldname": "amount",
+      "fieldtype": "Currency",
+      "label": "Amount",
+      "options": "INR"
+    },
+    {
+      "fieldname": "detail",
+      "fieldtype": "Small Text",
+      "label": "Detail"
+    },
+    {
+      "fieldname": "payload_snapshot",
+      "fieldtype": "Code",
+      "label": "Payload Snapshot",
+      "options": "JSON"
+    },
+    {
+      "fieldname": "mapping_diagnostics",
+      "fieldtype": "Code",
+      "label": "Mapping Diagnostics",
+      "options": "JSON"
+    },
+    {
+      "fieldname": "attribution_snapshot",
+      "fieldtype": "Code",
+      "label": "Attribution Snapshot",
+      "options": "JSON"
+    },
+    {
+      "fieldname": "destination_snapshot",
+      "fieldtype": "Code",
+      "label": "Destination Snapshot",
+      "options": "JSON"
+    },
+    {
+      "fieldname": "configuration_snapshot",
+      "fieldtype": "Code",
+      "label": "Configuration Snapshot",
+      "options": "JSON"
+    },
+    {
+      "fieldname": "response_summary",
+      "fieldtype": "Code",
+      "label": "Response Summary",
+      "options": "JSON"
+    },
+    {
+      "fieldname": "delivery_transport",
+      "label": "Delivery Transport",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "matching_method",
+      "label": "Matching Method",
+      "fieldtype": "Data",
+      "read_only": 1
+    }
+  ],
+  "track_changes": 1,
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "report": 1,
+      "export": 0
+    }
+  ],
+  "autoname": "hash"
+}

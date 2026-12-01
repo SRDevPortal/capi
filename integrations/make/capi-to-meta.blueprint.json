@@ -1,0 +1,271 @@
+{
+  "name": "CAPI - Make to Meta - SETUP REQUIRED",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": 0,
+        "maxResults": 1
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": {
+          "x": 260,
+          "y": 0,
+          "name": "Create authenticated webhook; JSON pass-through ON"
+        },
+        "interface": [
+          {
+            "name": "value",
+            "type": "text",
+            "label": "Original JSON payload"
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "module": "json:ParseJSON",
+      "version": 1,
+      "parameters": {
+        "type": ""
+      },
+      "mapper": {
+        "json": "{{1.value}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 520,
+          "y": 0,
+          "name": "Select request structure from sample-request.json"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "datastore:AddRecord",
+      "version": 1,
+      "parameters": {
+        "datastore": 0
+      },
+      "mapper": {
+        "key": "REPLACE_DATASET_ID:{{ifempty(2.test_event_code; \"LIVE\")}}:{{2.data[1].event_id}}",
+        "overwrite": false,
+        "data": {
+          "state": "Sending",
+          "receipt": ""
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 780,
+          "y": 0,
+          "name": "Claim event before sending; overwrite MUST remain disabled"
+        }
+      },
+      "onerror": [
+        {
+          "id": 30,
+          "module": "gateway:WebhookRespond",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "status": "409",
+            "body": "{\"status\":\"Unconfirmed\",\"reason\":\"Duplicate or claim failure; reconcile stored receipt before retrying\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "metadata": {
+            "designer": {
+              "x": 7800,
+              "y": 0,
+              "name": "gateway:WebhookRespond"
+            }
+          }
+        },
+        {
+          "id": 31,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 8060,
+              "y": 0,
+              "name": "builtin:Ignore"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "module": "http:MakeRequest",
+      "version": 4,
+      "parameters": {
+        "tlsType": "",
+        "authenticationType": "noAuth"
+      },
+      "mapper": {
+        "url": "https://graph.facebook.com/REPLACE_GRAPH_VERSION/REPLACE_DATASET_ID/events",
+        "method": "post",
+        "headers": [],
+        "timeout": 40,
+        "contentType": "json",
+        "inputMethod": "jsonString",
+        "shareCookies": false,
+        "parseResponse": true,
+        "allowRedirects": false,
+        "stopOnHttpError": false,
+        "jsonStringBodyContent": "{{1.value}}",
+        "requestCompressedContent": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 1560,
+          "y": 0,
+          "name": "REQUIRED: configure secured API-key credential for Authorization: Bearer token"
+        }
+      },
+      "onerror": [
+        {
+          "id": 60,
+          "module": "gateway:WebhookRespond",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "status": "502",
+            "body": "{\"status\":\"Unknown\",\"reason\":\"Meta network result is uncertain; do not replay\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "metadata": {
+            "designer": {
+              "x": 15600,
+              "y": 0,
+              "name": "gateway:WebhookRespond"
+            }
+          }
+        },
+        {
+          "id": 61,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 15860,
+              "y": 0,
+              "name": "builtin:Ignore"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "module": "json:CreateJSON",
+      "version": 1,
+      "parameters": {
+        "type": "",
+        "space": ""
+      },
+      "mapper": {
+        "event_id": "{{2.data[1].event_id}}",
+        "dataset_id": "REPLACE_DATASET_ID",
+        "meta_http_status": "{{6.statusCode}}",
+        "meta_error_code": "{{ifempty(6.data.error.code; 0)}}",
+        "meta_error_subcode": "{{ifempty(6.data.error.error_subcode; 0)}}",
+        "meta_response": {
+          "events_received": "{{ifempty(6.data.events_received; 0)}}",
+          "fbtrace_id": "{{ifempty(6.data.fbtrace_id; 6.data.error.fbtrace_id)}}"
+        },
+        "meta_warning_count": "{{length(ifempty(6.data.messages; emptyarray))}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1820,
+          "y": 0,
+          "name": "Select response structure from sample-response.json; sanitized fields only"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "module": "datastore:UpdateRecord",
+      "version": 1,
+      "parameters": {
+        "datastore": 0
+      },
+      "mapper": {
+        "key": "REPLACE_DATASET_ID:{{ifempty(2.test_event_code; \"LIVE\")}}:{{2.data[1].event_id}}",
+        "data": {
+          "state": "Completed",
+          "receipt": "{{7.json}}"
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 2080,
+          "y": 0,
+          "name": "Persist receipt; use SAME data store as claim"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "module": "gateway:WebhookRespond",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "status": "200",
+        "body": "{{7.json}}",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 2340,
+          "y": 0,
+          "name": "gateway:WebhookRespond"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": true,
+      "confidential": true,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    },
+    "zone": "us1.make.com",
+    "notes": []
+  }
+}

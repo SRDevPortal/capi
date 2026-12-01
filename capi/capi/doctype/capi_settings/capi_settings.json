@@ -1,0 +1,151 @@
+{
+  "doctype": "DocType",
+  "name": "CAPI Settings",
+  "module": "CAPI",
+  "engine": "InnoDB",
+  "issingle": 1,
+  "istable": 0,
+  "field_order": [
+    "enabled",
+    "delivery_mode",
+    "go_live",
+    "allowed_invoice_statuses",
+    "allowed_invoice_statuses_selection",
+    "encounter_types",
+    "encounter_types_selection",
+    "sales_types",
+    "sales_types_selection",
+    "encounter_places",
+    "encounter_places_selection",
+    "channel_rules",
+    "send_phone",
+    "send_email",
+    "send_names",
+    "send_address",
+    "send_external_id",
+    "installation_id"
+  ],
+  "fields": [
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled"
+    },
+    {
+      "fieldname": "delivery_mode",
+      "fieldtype": "Select",
+      "label": "Delivery Mode",
+      "options": "Local Preview\nMeta Test Events\nLive",
+      "default": "Local Preview",
+      "reqd": 1
+    },
+    {
+      "fieldname": "go_live",
+      "fieldtype": "Datetime",
+      "label": "Go Live",
+      "reqd": 1,
+      "description": "Invoice creation cutoff. Does not refresh historical purchase timestamps."
+    },
+    {
+      "fieldname": "allowed_invoice_statuses",
+      "fieldtype": "Small Text",
+      "label": "Allowed Invoice Statuses",
+      "default": "Paid",
+      "reqd": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "encounter_types",
+      "fieldtype": "Small Text",
+      "label": "Encounter Types",
+      "hidden": 1
+    },
+    {
+      "fieldname": "sales_types",
+      "fieldtype": "Small Text",
+      "label": "Sales Types",
+      "hidden": 1
+    },
+    {
+      "fieldname": "encounter_places",
+      "fieldtype": "Small Text",
+      "label": "Encounter Places",
+      "hidden": 1
+    },
+    {
+      "fieldname": "channel_rules",
+      "fieldtype": "Table",
+      "label": "Channel Rules",
+      "options": "CAPI Channel Rule"
+    },
+    {
+      "fieldname": "send_phone",
+      "fieldtype": "Check",
+      "label": "Send Phone",
+      "default": "1"
+    },
+    {
+      "fieldname": "send_email",
+      "fieldtype": "Check",
+      "label": "Send Email",
+      "default": "1"
+    },
+    {
+      "fieldname": "send_names",
+      "fieldtype": "Check",
+      "label": "Send Names",
+      "default": "1"
+    },
+    {
+      "fieldname": "send_address",
+      "fieldtype": "Check",
+      "label": "Send Address",
+      "default": "1"
+    },
+    {
+      "fieldname": "send_external_id",
+      "fieldtype": "Check",
+      "label": "Send External Id",
+      "default": "1"
+    },
+    {
+      "fieldname": "installation_id",
+      "fieldtype": "Data",
+      "label": "Installation Id",
+      "read_only": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "allowed_invoice_statuses_selection",
+      "fieldtype": "HTML",
+      "label": "Allowed Invoice Statuses"
+    },
+    {
+      "fieldname": "encounter_types_selection",
+      "fieldtype": "HTML",
+      "label": "Encounter Types"
+    },
+    {
+      "fieldname": "sales_types_selection",
+      "fieldtype": "HTML",
+      "label": "Sales Types"
+    },
+    {
+      "fieldname": "encounter_places_selection",
+      "fieldtype": "HTML",
+      "label": "Encounter Places"
+    }
+  ],
+  "track_changes": 1,
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 0,
+      "delete": 0,
+      "report": 1,
+      "export": 0
+    }
+  ]
+}
