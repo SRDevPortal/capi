@@ -28,6 +28,12 @@ def before_install():
     if errors:
         frappe.throw("\n".join(errors))
 
+    # A newly registered app may be absent from the module map loaded at site
+    # initialization. clear_cache() does not rebuild that in-memory map, and
+    # sync_for() silently skips apps absent from it. Refresh before installer sync.
+    frappe.cache.delete_value("app_modules")
+    frappe.setup_module_map(include_all_apps=True)
+
 
 def cf(name, label, kind="Data", **kw):
     return dict(fieldname=name, label=label, fieldtype=kind, module="CAPI", **kw)
