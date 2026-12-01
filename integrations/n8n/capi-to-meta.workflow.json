@@ -1,0 +1,206 @@
+{
+  "name": "CAPI to n8n to Meta - WhatsApp Purchase Conversions",
+  "nodes": [
+    {
+      "id": "e3324fff-fb41-4e35-9d5a-36edab5c28ce",
+      "name": "CAPI Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "capi-meta-purchase",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "866cf852-f8b4-4d88-8768-064c2f406ecc"
+    },
+    {
+      "id": "c9a4beec-a0ee-47dc-850d-6f065295678d",
+      "name": "Validate and Configure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// One workflow per destination. No secrets here.\nconst config = { dataset_id: \"1634164988755252\", graph_version: \"v21.0\", mode: \"Live\" };\nconst reject = (reason) => [{json:{valid:false,reply_status:400,receipt:{status:\"Rejected\",reason,events_sent:0}}}];\nif (!/^\\d+$/.test(config.dataset_id)) return reject(\"Configure dataset_id in Validate and Configure\");\nif (!/^v\\d+\\.0$/.test(config.graph_version) || ![\"Live\",\"Test\"].includes(config.mode)) return reject(\"Invalid workflow configuration\");\nlet input = $input.first().json.body;\nif (typeof input === \"string\") { try { input=JSON.parse(input); } catch { return reject(\"Invalid JSON\"); } }\nif (!input || !Array.isArray(input.data) || input.data.length !== 1) return reject(\"Exactly one event is required\");\nconst e = input.data[0];\nif (!e || e.event_name !== \"Purchase\" || typeof e.event_id !== \"string\" || !e.event_id.trim()) return reject(\"Purchase and stable event_id required\");\nif (!Number.isInteger(e.event_time) || e.event_time <= 0) return reject(\"Unix event_time required\");\nif (e.action_source !== \"business_messaging\" || e.messaging_channel !== \"whatsapp\") return reject(\"This workflow accepts WhatsApp business messaging only\");\nconst u=e.user_data;\nif (!u || typeof u.page_id !== \"string\" || !/^\\d+$/.test(u.page_id)) return reject(\"Numeric Page ID string required in user_data.page_id\");\nif (u.ctwa_clid !== undefined && (typeof u.ctwa_clid !== \"string\" || !u.ctwa_clid.trim())) return reject(\"ctwa_clid must be a nonempty string when provided\");\n// Preserve the supplied identifiers; Meta validates their association with the dataset.\nconst hashed = k => Array.isArray(u[k]) && u[k].length > 0 && u[k].every(v => typeof v === \"string\" && /^[a-f0-9]{64}$/.test(v));\nif (!u.ctwa_clid && !hashed(\"ph\") && !hashed(\"em\")) return reject(\"Hashed phone or email required without CTWA\");\nfor (const k of [\"em\",\"ph\",\"fn\",\"ln\",\"ct\",\"st\",\"zp\",\"country\",\"external_id\"]) if (u[k] !== undefined && !hashed(k)) return reject(\"Invalid hashed user_data field: \" + k);\nif (!e.custom_data || !/^[A-Z]{3}$/.test(e.custom_data.currency || \"\") || typeof e.custom_data.value !== \"number\" || !Number.isFinite(e.custom_data.value) || e.custom_data.value <= 0) return reject(\"Valid currency and positive numeric value required\");\nconst payload={data:[e]};\nif (config.mode === \"Test\") {\n if (typeof input.test_event_code !== \"string\" || !input.test_event_code.trim()) return reject(\"Test mode requires the current Meta test_event_code\");\n payload.test_event_code=input.test_event_code.trim();\n} else if (input.test_event_code) {\n return reject(\"Live mode rejects test_event_code; use a separate Test workflow\");\n}\nreturn [{json:{valid:true,config,payload,event_id:e.event_id}}];"
+      }
+    },
+    {
+      "id": "06f80bd2-6753-4868-b4b3-21927088be2e",
+      "name": "Valid Payload",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "44068a1d-33be-47e5-b5c5-0c82815f3148",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "89a582aa-14bc-441f-8faf-7d28cc59c097",
+      "name": "Send to Meta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://graph.facebook.com/' + $json.config.graph_version + '/' + $json.config.dataset_id + '/events' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}",
+        "options": {
+          "timeout": 40000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f74aaab8-2c48-47e9-9f0a-7291677bd240",
+      "name": "Build Receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "const src=$(\"Validate and Configure\").first().json;\nconst result=$input.first().json;\nconst code=result.statusCode;\nconst b=result.body;\nif (!Number.isInteger(code) || !b || typeof b !== \"object\" || Array.isArray(b)) {\n return [{json:{reply_status:502,receipt:{event_id:src.event_id,dataset_id:src.config.dataset_id,status:\"Unknown\",reason:\"No readable Meta receipt; investigate before retrying\"}}}];\n}\nconst messages = Array.isArray(b.messages) ? b.messages : (b.messages ? [b.messages] : []);\nconst body={};\nif (Number.isInteger(b.events_received)) body.events_received=b.events_received;\nif (typeof b.fbtrace_id === \"string\") body.fbtrace_id=b.fbtrace_id;\nconst error=b.error && typeof b.error === \"object\" ? b.error : {};\nreturn [{json:{reply_status:200,receipt:{event_id:src.event_id,dataset_id:src.config.dataset_id,meta_http_status:code,meta_error_code:Number.isInteger(error.code)?error.code:0,meta_error_subcode:Number.isInteger(error.error_subcode)?error.error_subcode:0,meta_warning_count:messages.length,meta_response:body}}}];"
+      }
+    },
+    {
+      "id": "3e6a0d2d-3fcf-4296-92dc-da32c4cee1b7",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.receipt }}",
+        "options": {
+          "responseCode": "={{ $json.reply_status }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "CAPI Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate and Configure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Configure": {
+      "main": [
+        [
+          {
+            "node": "Valid Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Payload": {
+      "main": [
+        [
+          {
+            "node": "Send to Meta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Meta": {
+      "main": [
+        [
+          {
+            "node": "Build Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Receipt": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
