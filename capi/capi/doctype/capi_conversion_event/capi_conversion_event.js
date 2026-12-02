@@ -1,9 +1,9 @@
 frappe.ui.form.on("CAPI Conversion Event", {
  refresh(frm) {
   frm.add_custom_button(__("Delivery Attempts"), () => frappe.set_route("List", "CAPI Delivery Attempt", {conversion_event: frm.doc.name}));
-  if (frm.doc.delivery_transport === "Make Webhook" && ["Unknown", "Webhook Accepted", "Sending"].includes(frm.doc.status)) {
-   frm.add_custom_button(__("Reconcile Make Receipt"), () => {
-    const dialog = new frappe.ui.Dialog({title: __("Reconcile cached Make receipt"), fields: [
+  if (["Make Webhook", "Make", "N8N"].includes(frm.doc.delivery_transport) && ["Unknown", "Webhook Accepted", "Sending"].includes(frm.doc.status)) {
+   frm.add_custom_button(__("Reconcile Webhook Receipt"), () => {
+    const dialog = new frappe.ui.Dialog({title: __("Reconcile cached webhook receipt"), fields: [
      {fieldname: "receipt_json", fieldtype: "Code", options: "JSON", label: __("Cached JSON Receipt"), reqd: 1},
      {fieldname: "reason", fieldtype: "Small Text", label: __("Receipt Source / Reason"), reqd: 1}
     ], primary_action_label: __("Record Result Without Resending"), primary_action(values) {

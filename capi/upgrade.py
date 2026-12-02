@@ -8,12 +8,14 @@ def run():
     before = dict(frappe.get_single("CAPI Settings").as_dict())
     from frappe.model.sync import sync_for
     sync_for("capi", force=True)
+    from capi.migrate_transport_labels import execute
+    execute()
     from capi.install import setup
     setup()
     for name in frappe.get_all("CAPI Destination", pluck="name"):
         doc = frappe.get_doc("CAPI Destination", name)
         defaults = {}
-        for field, default in (("delivery_transport", "Direct Meta"), ("matching_policy", "CTWA required"),
+        for field, default in (("delivery_transport", "Meta"), ("matching_policy", "CTWA required"),
                                ("transport_test_status", "Not Tested")):
             if not doc.get(field):
                 defaults[field] = default

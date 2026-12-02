@@ -145,10 +145,10 @@ def deliver(event_name):
     frozen = json.loads(event.destination_snapshot)
     if not provider.configuration_matches(destination, frozen):
         reason = "Destination asset configuration changed after qualification"
-    valid_statuses = ("Configured", "Verified") if provider.transport(destination) == "Make Webhook" else ("Verified",)
+    valid_statuses = ("Configured", "Verified") if provider.is_webhook(destination) else ("Verified",)
     if not destination.enabled or destination.verification_status not in valid_statuses:
         reason = "Destination must be enabled and verified"
-    if event.delivery_mode == "Live" and (provider.transport(destination) == "Make Webhook"
+    if event.delivery_mode == "Live" and (provider.is_webhook(destination)
             or destination.get("matching_policy") == "Prefer CTWA, allow hashed matching"):
         if (destination.get("transport_test_status") != "Verified"
                 or destination.get("transport_test_fingerprint") != provider.fingerprint(destination)):
@@ -186,6 +186,8 @@ def deliver(event_name):
     try:
         response = provider.send(destination, body)
         status, info = provider.classify_delivery(destination, body, response)
+    except ValueError:
+        status, info = "Failed", {"reason": "Invalid delivery configuration; no request sent"}
     except requests.RequestException:
         status, info = "Unknown", {"reason": "Network failure; reconcile before retrying"}
     delivery_audit.finish(attempt, status, info)
@@ -228,7 +230,7 @@ def verify_destination(destination_name):
     except (requests.RequestException, ValueError):
         valid, detail = False, "Unable to verify destination. Check credentials, asset access, and transport configuration."
     frappe.db.set_value("CAPI Destination", destination.name, {
-        "verification_status": ("Configured" if provider.transport(destination) == "Make Webhook" else "Verified") if valid else "Failed",
+        "verification_status": ("Configured" if provider.is_webhook(destination) else "Verified") if valid else "Failed",
         "verification_detail": detail, "verified_at": frappe.utils.now_datetime()})
     return {"verified": valid, "detail": detail}
 
@@ -368,8 +370,10 @@ def test_destination(destination_name):
     try:
         response = provider.send(destination, body)
         status, info = provider.classify_delivery(destination, body, response)
+    except ValueError:
+        status, info = "Failed", {"reason": "Invalid delivery configuration; no request sent"}
     except requests.RequestException:
-        status, info = "Unknown", {"reason": "Network failure; inspect Make/Meta before repeating"}
+        status, info = "Unknown", {"reason": "Network failure; inspect the webhook/Meta result before repeating"}
     delivery_audit.finish(attempt, status, info)
     valid, detail = provider.test_receipt_result(status, info)
     record_transport_test(destination, valid, detail)
@@ -379,7 +383,7 @@ def test_destination(destination_name):
 
 @frappe.whitelist()
 def reconcile_make_receipt(event_name, receipt_json, reason):
-    """Admin supplies the cached Make receipt; never sends or requeues an event."""
+    """Admin supplies the cached webhook receipt; never sends or requeues an event."""
     frappe.only_for("System Manager")
     if not settings_doc().enabled:
         frappe.throw("Enable CAPI in CAPI Settings first")
@@ -388,12 +392,12 @@ def reconcile_make_receipt(event_name, receipt_json, reason):
     frappe.db.sql("select name from `tabCAPI Conversion Event` where name=%s for update", event_name)
     event = frappe.get_doc("CAPI Conversion Event", event_name)
     frozen = frappe._dict(json.loads(event.destination_snapshot or "{}"))
-    if frozen.get("delivery_transport") != "Make Webhook" or event.status not in ("Unknown", "Webhook Accepted", "Sending"):
-        frappe.throw("Only uncertain Make events can be reconciled")
+    if not provider.is_webhook(frozen) or event.status not in ("Unknown", "Webhook Accepted", "Sending"):
+        frappe.throw("Only uncertain webhook events can be reconciled")
     try:
         receipt = json.loads(receipt_json)
     except (TypeError, ValueError):
-        frappe.throw("Paste a valid JSON receipt from the Make data store")
+        frappe.throw("Paste a valid JSON receipt from the webhook execution store")
     class ReceiptResponse:
         status_code = 200
         def json(self):
@@ -402,7 +406,7 @@ def reconcile_make_receipt(event_name, receipt_json, reason):
     if status not in ("Meta Accepted", "Failed"):
         frappe.throw("Receipt must identify this event and dataset with an explicit Meta result")
     frappe.get_doc({"doctype": "CAPI Delivery Attempt", "conversion_event": event.name,
-        "destination": event.destination, "delivery_transport": "Make Webhook",
+        "destination": event.destination, "delivery_transport": provider.transport(frozen),
         "delivery_mode": event.delivery_mode, "event_id": event.event_id,
         "started_at": frappe.utils.now_datetime(), "finished_at": frappe.utils.now_datetime(),
         "status": status, "attempt_kind": "Reconciliation", "recorded_by": frappe.session.user,
@@ -413,7 +417,7 @@ def reconcile_make_receipt(event_name, receipt_json, reason):
         final_status = "Tested" if valid else "Test Warning"
     frappe.db.set_value("CAPI Conversion Event", event.name, {
         "status": final_status, "response_summary": json.dumps(info),
-        "detail": "Manually reconciled against a correlated Make receipt; no request sent"})
+        "detail": "Manually reconciled against a correlated webhook receipt; no request sent"})
     return {"status": final_status, "events_sent": 0}
 
 

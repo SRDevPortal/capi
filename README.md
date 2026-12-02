@@ -29,19 +29,20 @@ SR Sales Type master; encounter type/place choices come from Patient Encounter.
 Keep Allowed Invoice Statuses set to Paid for fully paid invoices. Every filter group must match. Go Live filters invoice creation time;
 it does not rewrite payment timestamps.
 
-Create destinations at /app/capi-destination. Store the Page ID, WABA ID, Dataset
-ID and configured Graph version (initial default v21.0, as requested) together. Select Direct
-Meta (encrypted access token) or Make Webhook (encrypted webhook URL; optional API key).
-Make requires Page ID; Dataset ID is optional because Make selects the dataset
-in its HTTP URL. If supplied in ERP it is cross-checked against the receipt.
-Make does not validate or use Graph Version
-or the Meta token. For hashed-only Make events WABA is optional and omitted from
-the payload. A real CTWA click requires WABA identity. Leave the Make API Key
-blank when webhook authentication is not enabled; no authentication header is sent.
+Create destinations at /app/capi-destination. All routes require Dataset ID,
+Graph API Version, encrypted Access Token, and Page ID in Meta Connection.
+WABA ID is optional and is included only for CTWA matching when supplied.
+Make and N8N additionally require their encrypted Webhook URL; Webhook API Key
+is optional. There is no separate Expected Dataset ID: receipts must match Dataset ID.
+At dispatch only, webhook requests add a meta object containing dataset_id,
+graph_version, and access_token. Make/N8N use it for the Meta URL and Authorization
+header, and forward only data and optional test_event_code as the Meta body.
+The token is never added to CAPI event snapshots or delivery audit records.
+Leave Webhook API Key blank when webhook authentication is disabled.
 Use separate destinations when Page, WABA, dataset or delivery configuration
 changes. Several Interakt accounts may share a destination.
 
-Verify Destination is read-only: strict Direct Meta checks WABA association;
+Verify Destination is read-only: strict Direct Meta checks WABA association when supplied, otherwise dataset access;
 hashed-fallback Direct Meta checks access to the selected dataset; Make checks
 local configuration only and displays Configured. It never creates/replaces a
 dataset. Send Synthetic Test Event uses a mandatory Meta test code and example.com
@@ -168,8 +169,9 @@ restricted to System Managers.
 ## Make setup and upgrading
 
 See integrations/make/SETUP.rst and capi-to-meta.blueprint.json. Bind the webhook,
-secured Meta credential and data store in Make; no external resources are bundled
-or activated. Use JSON pass-through so the raw ERP payload is forwarded unchanged.
+data store and JSON structures in Make; no external resources are bundled
+or activated. Meta connection details come from ERP. Module 5 constructs the
+Meta event body without the credential object.
 The scenario claims each event before sending and stores a sanitized receipt.
 Disable automatic incomplete-execution retries. A successful test does not prove
 ad attribution; inspect the correct dataset in Events Manager.
@@ -199,7 +201,7 @@ acceptance must be verified with the configured assets in Meta Test Events.
 
 Keep the same Page and Dataset and customer/channel mappings. Resolve any uncertain
 Make deliveries first; they must not be replayed through another transport.
-Select Direct Meta, supply Dataset ID and WABA ID (if absent), Graph Version, and encrypted Meta
+Select Direct Meta, supply Dataset ID, optional WABA ID, Graph Version, and encrypted Meta
 Access Token, then save. Make-only credentials become hidden and are not sent.
 Verification is reset. Run Verify Destination and Send Synthetic Test Event with
 a valid test code. Confirm the intended dataset before enabling Live. Existing
@@ -213,3 +215,26 @@ Version 0.2 prevents Meta warnings or missing Make warning metadata from marking
 test verified. Test Warning means receipt with an unverified test session.
 Existing transport verification must be repeated. Meta may upgrade deprecated
 API versions. Make controls its own endpoint version independently of ERP.
+
+
+## Destination form and N8N
+
+CAPI Destination uses Destination, Meta Connection, conditional Webhook,
+Matching, and Testing & Status sections. Send Via offers Meta, Make and N8N.
+Dataset ID, Graph API Version, Access Token and Page ID are required for every
+route; WABA ID is optional. The shared Meta Connection remains visible.
+Make/N8N require their Webhook URL and optionally an API key. N8N sends x-capi-key
+only when supplied; Make uses x-make-apikey. N8N accepts public HTTPS production
+URLs with DNS addresses checked and pinned for each request.
+The global CAPI Enabled setting controls processing and test actions independently
+of Use this destination. Configuration stays editable while processing is disabled.
+Existing webhook destinations must supply missing Meta connection fields and
+verify/test again. Update existing Make/N8N flows for the meta envelope before Live.
+See integrations/n8n/SETUP.rst and integrations/make/SETUP.rst.
+
+Run bench --site SITE migrate after deploying this version, then build assets and
+restart web/workers using the normal deployment procedure. The migration renames
+Direct Meta to Meta and Make Webhook to Make on destinations only. Existing event
+snapshots, credentials, verification fingerprints and configuration revisions are
+preserved. Changing the actual transport or credentials still invalidates
+verification and blocks prepared events until explicitly reviewed.

@@ -6,30 +6,61 @@
   "issingle": 1,
   "istable": 0,
   "field_order": [
+    "processing_banner",
+    "processing_section",
     "enabled",
+    "mode_column",
     "delivery_mode",
+    "cutoff_column",
     "go_live",
+    "filters_section",
+    "filters_intro",
     "allowed_invoice_statuses",
     "allowed_invoice_statuses_selection",
-    "encounter_types",
-    "encounter_types_selection",
     "sales_types",
     "sales_types_selection",
+    "filters_column",
+    "encounter_types",
+    "encounter_types_selection",
     "encounter_places",
     "encounter_places_selection",
+    "channels_section",
+    "channels_intro",
     "channel_rules",
+    "matching_section",
+    "matching_intro",
     "send_phone",
+    "email_column",
     "send_email",
+    "names_column",
     "send_names",
+    "address_column",
     "send_address",
+    "external_id_column",
     "send_external_id",
+    "tools_section",
+    "tools_actions",
     "installation_id"
   ],
   "fields": [
     {
+      "fieldname": "processing_banner",
+      "fieldtype": "HTML"
+    },
+    {
+      "fieldname": "processing_section",
+      "fieldtype": "Section Break",
+      "label": "Processing"
+    },
+    {
       "fieldname": "enabled",
       "fieldtype": "Check",
-      "label": "Enabled"
+      "label": "Enable CAPI processing",
+      "description": "Global switch for all destinations."
+    },
+    {
+      "fieldname": "mode_column",
+      "fieldtype": "Column Break"
     },
     {
       "fieldname": "delivery_mode",
@@ -40,11 +71,24 @@
       "reqd": 1
     },
     {
+      "fieldname": "cutoff_column",
+      "fieldtype": "Column Break"
+    },
+    {
       "fieldname": "go_live",
       "fieldtype": "Datetime",
-      "label": "Go Live",
+      "label": "Invoice Creation Cutoff",
       "reqd": 1,
-      "description": "Invoice creation cutoff. Does not refresh historical purchase timestamps."
+      "description": "Only invoices created on or after this time qualify. Historical purchase timestamps are preserved."
+    },
+    {
+      "fieldname": "filters_section",
+      "fieldtype": "Section Break",
+      "label": "Invoice Filters"
+    },
+    {
+      "fieldname": "filters_intro",
+      "fieldtype": "HTML"
     },
     {
       "fieldname": "allowed_invoice_statuses",
@@ -55,10 +99,9 @@
       "hidden": 1
     },
     {
-      "fieldname": "encounter_types",
-      "fieldtype": "Small Text",
-      "label": "Encounter Types",
-      "hidden": 1
+      "fieldname": "allowed_invoice_statuses_selection",
+      "fieldtype": "HTML",
+      "label": "Allowed Invoice Statuses"
     },
     {
       "fieldname": "sales_types",
@@ -67,10 +110,44 @@
       "hidden": 1
     },
     {
+      "fieldname": "sales_types_selection",
+      "fieldtype": "HTML",
+      "label": "Sales Types"
+    },
+    {
+      "fieldname": "filters_column",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "encounter_types",
+      "fieldtype": "Small Text",
+      "label": "Encounter Types",
+      "hidden": 1
+    },
+    {
+      "fieldname": "encounter_types_selection",
+      "fieldtype": "HTML",
+      "label": "Encounter Types"
+    },
+    {
       "fieldname": "encounter_places",
       "fieldtype": "Small Text",
       "label": "Encounter Places",
       "hidden": 1
+    },
+    {
+      "fieldname": "encounter_places_selection",
+      "fieldtype": "HTML",
+      "label": "Encounter Places"
+    },
+    {
+      "fieldname": "channels_section",
+      "fieldtype": "Section Break",
+      "label": "Channel Rules"
+    },
+    {
+      "fieldname": "channels_intro",
+      "fieldtype": "HTML"
     },
     {
       "fieldname": "channel_rules",
@@ -79,10 +156,23 @@
       "options": "CAPI Channel Rule"
     },
     {
+      "fieldname": "matching_section",
+      "fieldtype": "Section Break",
+      "label": "Customer Matching"
+    },
+    {
+      "fieldname": "matching_intro",
+      "fieldtype": "HTML"
+    },
+    {
       "fieldname": "send_phone",
       "fieldtype": "Check",
       "label": "Send Phone",
       "default": "1"
+    },
+    {
+      "fieldname": "email_column",
+      "fieldtype": "Column Break"
     },
     {
       "fieldname": "send_email",
@@ -91,10 +181,18 @@
       "default": "1"
     },
     {
+      "fieldname": "names_column",
+      "fieldtype": "Column Break"
+    },
+    {
       "fieldname": "send_names",
       "fieldtype": "Check",
       "label": "Send Names",
       "default": "1"
+    },
+    {
+      "fieldname": "address_column",
+      "fieldtype": "Column Break"
     },
     {
       "fieldname": "send_address",
@@ -103,10 +201,23 @@
       "default": "1"
     },
     {
+      "fieldname": "external_id_column",
+      "fieldtype": "Column Break"
+    },
+    {
       "fieldname": "send_external_id",
       "fieldtype": "Check",
-      "label": "Send External Id",
+      "label": "Send External ID",
       "default": "1"
+    },
+    {
+      "fieldname": "tools_section",
+      "fieldtype": "Section Break",
+      "label": "Tools"
+    },
+    {
+      "fieldname": "tools_actions",
+      "fieldtype": "HTML"
     },
     {
       "fieldname": "installation_id",
@@ -114,26 +225,6 @@
       "label": "Installation Id",
       "read_only": 1,
       "hidden": 1
-    },
-    {
-      "fieldname": "allowed_invoice_statuses_selection",
-      "fieldtype": "HTML",
-      "label": "Allowed Invoice Statuses"
-    },
-    {
-      "fieldname": "encounter_types_selection",
-      "fieldtype": "HTML",
-      "label": "Encounter Types"
-    },
-    {
-      "fieldname": "sales_types_selection",
-      "fieldtype": "HTML",
-      "label": "Sales Types"
-    },
-    {
-      "fieldname": "encounter_places_selection",
-      "fieldtype": "HTML",
-      "label": "Encounter Places"
     }
   ],
   "track_changes": 1,

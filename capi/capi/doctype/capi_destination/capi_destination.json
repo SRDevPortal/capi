@@ -6,32 +6,40 @@
   "issingle": 0,
   "istable": 0,
   "field_order": [
+    "processing_banner",
+    "destination_section",
     "destination_name",
-    "page_id",
-    "identity_column",
     "delivery_transport",
+    "identity_column",
     "enabled",
     "connection_section",
-    "make_webhook_url",
-    "access_token",
-    "meta_assets_section",
-    "waba_id",
+    "connection_intro",
     "dataset_id",
-    "meta_assets_column",
     "graph_version",
-    "optional_section",
-    "matching_policy",
-    "content_name",
-    "optional_column",
+    "meta_assets_column",
+    "access_token",
+    "page_id",
+    "waba_id",
+    "webhook_section",
+    "make_webhook_url",
+    "n8n_webhook_url",
+    "webhook_column",
     "make_api_key",
-    "business_id",
+    "n8n_api_key",
+    "matching_section",
+    "matching_policy",
+    "matching_column",
+    "content_name",
     "testing_section",
     "test_event_code",
-    "status_section",
+    "testing_actions",
+    "status_column",
+    "delivery_status",
+    "stored_status_section",
+    "business_id",
     "verification_status",
     "verification_detail",
     "verified_at",
-    "status_column",
     "transport_test_status",
     "transport_test_detail",
     "transport_test_at",
@@ -39,6 +47,15 @@
     "configuration_revision"
   ],
   "fields": [
+    {
+      "fieldname": "processing_banner",
+      "fieldtype": "HTML"
+    },
+    {
+      "fieldname": "destination_section",
+      "fieldtype": "Section Break",
+      "label": "Destination"
+    },
     {
       "fieldname": "destination_name",
       "fieldtype": "Data",
@@ -48,10 +65,154 @@
       "in_list_view": 1
     },
     {
+      "fieldname": "delivery_transport",
+      "label": "Send Via",
+      "fieldtype": "Select",
+      "options": "Meta\nMake\nN8N",
+      "default": "Make",
+      "reqd": 1
+    },
+    {
+      "fieldname": "identity_column",
+      "fieldtype": "Column Break"
+    },
+    {
       "fieldname": "enabled",
       "fieldtype": "Check",
-      "label": "Enabled",
-      "default": "0"
+      "label": "Use this destination",
+      "default": "0",
+      "description": "Used only when global CAPI is enabled."
+    },
+    {
+      "fieldname": "connection_section",
+      "fieldtype": "Section Break",
+      "label": "Meta Connection"
+    },
+    {
+      "fieldname": "connection_intro",
+      "fieldtype": "HTML"
+    },
+    {
+      "fieldname": "make_webhook_url",
+      "label": "Webhook URL",
+      "fieldtype": "Password",
+      "length": 2048,
+      "depends_on": "eval:doc.delivery_transport === 'Make' || doc.delivery_transport === 'Make Webhook'",
+      "mandatory_depends_on": "eval:doc.delivery_transport === 'Make' || doc.delivery_transport === 'Make Webhook'"
+    },
+    {
+      "fieldname": "n8n_webhook_url",
+      "fieldtype": "Password",
+      "label": "Production Webhook URL",
+      "length": 2048,
+      "depends_on": "eval:doc.delivery_transport === 'N8N'",
+      "mandatory_depends_on": "eval:doc.delivery_transport === 'N8N'",
+      "description": "HTTPS production URL, for example https://n8n.example.com/webhook/capi"
+    },
+    {
+      "fieldname": "dataset_id",
+      "fieldtype": "Data",
+      "label": "Dataset ID",
+      "description": "The Meta dataset that receives your events. Webhook receipts must match this ID.",
+      "reqd": 1
+    },
+    {
+      "fieldname": "graph_version",
+      "fieldtype": "Data",
+      "label": "Graph API Version",
+      "default": "v21.0",
+      "reqd": 1
+    },
+    {
+      "fieldname": "meta_assets_column",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "access_token",
+      "fieldtype": "Password",
+      "length": 4096,
+      "label": "Access Token",
+      "reqd": 1
+    },
+    {
+      "fieldname": "make_api_key",
+      "label": "Webhook API Key",
+      "fieldtype": "Password",
+      "length": 512,
+      "depends_on": "eval:doc.delivery_transport === 'Make' || doc.delivery_transport === 'Make Webhook'",
+      "description": "Optional. Sent as x-make-apikey when provided."
+    },
+    {
+      "fieldname": "n8n_api_key",
+      "fieldtype": "Password",
+      "label": "Webhook API Key",
+      "length": 512,
+      "depends_on": "eval:doc.delivery_transport === 'N8N'",
+      "description": "Optional. Sent as x-capi-key when provided."
+    },
+    {
+      "fieldname": "matching_section",
+      "fieldtype": "Section Break",
+      "label": "Matching"
+    },
+    {
+      "fieldname": "matching_policy",
+      "label": "Customer Matching",
+      "fieldtype": "Select",
+      "options": "CTWA required\nPrefer CTWA, allow hashed matching",
+      "default": "Prefer CTWA, allow hashed matching",
+      "reqd": 1
+    },
+    {
+      "fieldname": "waba_id",
+      "fieldtype": "Data",
+      "label": "WABA ID",
+      "description": "Optional. Included with WhatsApp click-ID matching when supplied."
+    },
+    {
+      "fieldname": "matching_column",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "page_id",
+      "fieldtype": "Data",
+      "label": "Page ID",
+      "reqd": 1
+    },
+    {
+      "fieldname": "content_name",
+      "label": "Content Name",
+      "fieldtype": "Data",
+      "description": "Optional neutral label, such as Order."
+    },
+    {
+      "fieldname": "testing_section",
+      "fieldtype": "Section Break",
+      "label": "Testing & Status",
+      "hidden": 0
+    },
+    {
+      "fieldname": "test_event_code",
+      "fieldtype": "Data",
+      "label": "Meta Test Event Code",
+      "description": "Required to send a synthetic test. Never sent in Live mode."
+    },
+    {
+      "fieldname": "testing_actions",
+      "fieldtype": "HTML"
+    },
+    {
+      "fieldname": "status_column",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "delivery_status",
+      "fieldtype": "HTML"
+    },
+    {
+      "fieldname": "stored_status_section",
+      "fieldtype": "Section Break",
+      "hidden": 1
     },
     {
       "fieldname": "business_id",
@@ -59,48 +220,6 @@
       "label": "Business Portfolio ID",
       "hidden": 1,
       "description": "Retained for compatibility; not used for conversion delivery."
-    },
-    {
-      "fieldname": "page_id",
-      "fieldtype": "Data",
-      "label": "Page ID",
-      "mandatory_depends_on": "eval:doc.delivery_transport === 'Make Webhook' || doc.matching_policy === 'Prefer CTWA, allow hashed matching'"
-    },
-    {
-      "fieldname": "waba_id",
-      "fieldtype": "Data",
-      "label": "WABA ID",
-      "mandatory_depends_on": "eval:doc.delivery_transport !== 'Make Webhook' || doc.matching_policy === 'CTWA required'",
-      "description": "Required for CTWA matching or Direct Meta."
-    },
-    {
-      "fieldname": "dataset_id",
-      "fieldtype": "Data",
-      "label": "Dataset ID",
-      "description": "Optional for Make; required for Direct Meta.",
-      "mandatory_depends_on": "eval:doc.delivery_transport !== 'Make Webhook'"
-    },
-    {
-      "fieldname": "graph_version",
-      "fieldtype": "Data",
-      "label": "API Version",
-      "default": "v21.0",
-      "depends_on": "eval:doc.delivery_transport !== 'Make Webhook'",
-      "mandatory_depends_on": "eval:doc.delivery_transport !== 'Make Webhook'"
-    },
-    {
-      "fieldname": "access_token",
-      "fieldtype": "Password",
-      "length": 4096,
-      "label": "Access Token",
-      "depends_on": "eval:doc.delivery_transport !== 'Make Webhook'",
-      "mandatory_depends_on": "eval:doc.delivery_transport !== 'Make Webhook'"
-    },
-    {
-      "fieldname": "test_event_code",
-      "fieldtype": "Data",
-      "label": "Test Event Code",
-      "description": "Used only in Meta Test Events mode and explicit synthetic tests."
     },
     {
       "fieldname": "verification_status",
@@ -121,44 +240,6 @@
       "fieldtype": "Datetime",
       "label": "Verified At",
       "read_only": 1
-    },
-    {
-      "fieldname": "delivery_transport",
-      "label": "Send Via",
-      "fieldtype": "Select",
-      "options": "Direct Meta\nMake Webhook",
-      "default": "Make Webhook",
-      "reqd": 1
-    },
-    {
-      "fieldname": "matching_policy",
-      "label": "Customer Matching",
-      "fieldtype": "Select",
-      "options": "CTWA required\nPrefer CTWA, allow hashed matching",
-      "default": "Prefer CTWA, allow hashed matching",
-      "reqd": 1
-    },
-    {
-      "fieldname": "content_name",
-      "label": "Content Name",
-      "fieldtype": "Data",
-      "description": "Optional neutral label, such as Order."
-    },
-    {
-      "fieldname": "make_webhook_url",
-      "label": "Webhook URL",
-      "fieldtype": "Password",
-      "length": 2048,
-      "depends_on": "eval:doc.delivery_transport === 'Make Webhook'",
-      "mandatory_depends_on": "eval:doc.delivery_transport === 'Make Webhook'"
-    },
-    {
-      "fieldname": "make_api_key",
-      "label": "Webhook API Key",
-      "fieldtype": "Password",
-      "length": 512,
-      "depends_on": "eval:doc.delivery_transport === 'Make Webhook'",
-      "description": "Leave blank if your webhook has no API key."
     },
     {
       "fieldname": "transport_test_status",
@@ -196,49 +277,13 @@
       "hidden": 1
     },
     {
-      "fieldname": "identity_column",
-      "fieldtype": "Column Break"
-    },
-    {
-      "fieldname": "connection_section",
+      "fieldname": "webhook_section",
       "fieldtype": "Section Break",
-      "label": "Connection"
+      "label": "Webhook Connection",
+      "depends_on": "eval:['Make','Make Webhook','N8N'].includes(doc.delivery_transport)"
     },
     {
-      "fieldname": "meta_assets_section",
-      "fieldtype": "Section Break",
-      "label": "Meta Account",
-      "hidden": 1
-    },
-    {
-      "fieldname": "meta_assets_column",
-      "fieldtype": "Column Break"
-    },
-    {
-      "fieldname": "optional_section",
-      "fieldtype": "Section Break",
-      "label": "More Options",
-      "hidden": 1
-    },
-    {
-      "fieldname": "optional_column",
-      "fieldtype": "Column Break"
-    },
-    {
-      "fieldname": "testing_section",
-      "fieldtype": "Section Break",
-      "label": "Testing",
-      "hidden": 1
-    },
-    {
-      "fieldname": "status_section",
-      "fieldtype": "Section Break",
-      "label": "Delivery Status",
-      "collapsible": 1,
-      "hidden": 1
-    },
-    {
-      "fieldname": "status_column",
+      "fieldname": "webhook_column",
       "fieldtype": "Column Break"
     }
   ],

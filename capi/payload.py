@@ -68,10 +68,11 @@ def build(invoice, customer, destination, settings, occurred_at):
         raise ValueError("Missing original WhatsApp click ID")
     user_data, diagnostics = sources(invoice, settings)
     if channel == "WhatsApp" and customer.get("capi_ctwa_clid"):
-        if not str(destination.get("waba_id") or "").isdigit():
-            raise ValueError("CTWA matching requires a WABA ID")
         user_data["ctwa_clid"] = customer.capi_ctwa_clid
-        user_data["whatsapp_business_account_id"] = destination.waba_id
+        if destination.get("waba_id"):
+            if not str(destination.waba_id).isdigit():
+                raise ValueError("WABA ID must contain digits only")
+            user_data["whatsapp_business_account_id"] = destination.waba_id
         matching_method = "CTWA"
     else:
         matching_method = "Hashed customer information"

@@ -29,7 +29,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// One workflow per destination. No secrets here.\nconst config = { dataset_id: \"1634164988755252\", graph_version: \"v21.0\", mode: \"Live\" };\nconst reject = (reason) => [{json:{valid:false,reply_status:400,receipt:{status:\"Rejected\",reason,events_sent:0}}}];\nif (!/^\\d+$/.test(config.dataset_id)) return reject(\"Configure dataset_id in Validate and Configure\");\nif (!/^v\\d+\\.0$/.test(config.graph_version) || ![\"Live\",\"Test\"].includes(config.mode)) return reject(\"Invalid workflow configuration\");\nlet input = $input.first().json.body;\nif (typeof input === \"string\") { try { input=JSON.parse(input); } catch { return reject(\"Invalid JSON\"); } }\nif (!input || !Array.isArray(input.data) || input.data.length !== 1) return reject(\"Exactly one event is required\");\nconst e = input.data[0];\nif (!e || e.event_name !== \"Purchase\" || typeof e.event_id !== \"string\" || !e.event_id.trim()) return reject(\"Purchase and stable event_id required\");\nif (!Number.isInteger(e.event_time) || e.event_time <= 0) return reject(\"Unix event_time required\");\nif (e.action_source !== \"business_messaging\" || e.messaging_channel !== \"whatsapp\") return reject(\"This workflow accepts WhatsApp business messaging only\");\nconst u=e.user_data;\nif (!u || typeof u.page_id !== \"string\" || !/^\\d+$/.test(u.page_id)) return reject(\"Numeric Page ID string required in user_data.page_id\");\nif (u.ctwa_clid !== undefined && (typeof u.ctwa_clid !== \"string\" || !u.ctwa_clid.trim())) return reject(\"ctwa_clid must be a nonempty string when provided\");\n// Preserve the supplied identifiers; Meta validates their association with the dataset.\nconst hashed = k => Array.isArray(u[k]) && u[k].length > 0 && u[k].every(v => typeof v === \"string\" && /^[a-f0-9]{64}$/.test(v));\nif (!u.ctwa_clid && !hashed(\"ph\") && !hashed(\"em\")) return reject(\"Hashed phone or email required without CTWA\");\nfor (const k of [\"em\",\"ph\",\"fn\",\"ln\",\"ct\",\"st\",\"zp\",\"country\",\"external_id\"]) if (u[k] !== undefined && !hashed(k)) return reject(\"Invalid hashed user_data field: \" + k);\nif (!e.custom_data || !/^[A-Z]{3}$/.test(e.custom_data.currency || \"\") || typeof e.custom_data.value !== \"number\" || !Number.isFinite(e.custom_data.value) || e.custom_data.value <= 0) return reject(\"Valid currency and positive numeric value required\");\nconst payload={data:[e]};\nif (config.mode === \"Test\") {\n if (typeof input.test_event_code !== \"string\" || !input.test_event_code.trim()) return reject(\"Test mode requires the current Meta test_event_code\");\n payload.test_event_code=input.test_event_code.trim();\n} else if (input.test_event_code) {\n return reject(\"Live mode rejects test_event_code; use a separate Test workflow\");\n}\nreturn [{json:{valid:true,config,payload,event_id:e.event_id}}];"
+        "jsCode": "// Meta connection is supplied by CAPI; never echo credentials in receipts.\nconst reject = (reason) => [{json:{valid:false,reply_status:400,receipt:{status:\"Rejected\",reason,events_sent:0}}}];\nlet input = $input.first().json.body;\nif (typeof input === \"string\") { try { input=JSON.parse(input); } catch { return reject(\"Invalid JSON\"); } }\nconst meta = input && input.meta;\nif (!meta || typeof meta.dataset_id !== \"string\" || !/^\\d+$/.test(meta.dataset_id)) return reject(\"Numeric meta.dataset_id required\");\nif (typeof meta.graph_version !== \"string\" || !/^v\\d+\\.0$/.test(meta.graph_version)) return reject(\"Valid meta.graph_version required\");\nif (typeof meta.access_token !== \"string\" || !meta.access_token.trim() || /[\\r\\n]/.test(meta.access_token)) return reject(\"Meta access token required\");\nconst config = {dataset_id: meta.dataset_id, graph_version: meta.graph_version, mode: \"Auto\"};\nif (!input || !Array.isArray(input.data) || input.data.length !== 1) return reject(\"Exactly one event is required\");\nconst e = input.data[0];\nif (!e || e.event_name !== \"Purchase\" || typeof e.event_id !== \"string\" || !e.event_id.trim()) return reject(\"Purchase and stable event_id required\");\nif (!Number.isInteger(e.event_time) || e.event_time <= 0) return reject(\"Unix event_time required\");\nif (![\"business_messaging\", \"phone_call\", \"physical_store\", \"website\"].includes(e.action_source)) return reject(\"Unsupported action_source\");\nif (e.action_source === \"business_messaging\" && e.messaging_channel !== \"whatsapp\") return reject(\"WhatsApp messaging_channel required\");\nconst u=e.user_data;\nif (!u || typeof u !== \"object\") return reject(\"user_data required\");\nif (e.action_source === \"business_messaging\" && (typeof u.page_id !== \"string\" || !/^\\d+$/.test(u.page_id))) return reject(\"Numeric Page ID string required in user_data.page_id\");\nif (e.action_source === \"website\" && (!/^https?:\\/\\//.test(e.event_source_url || \"\") || !u.client_user_agent)) return reject(\"Website source URL and user agent required\");\nif (u.ctwa_clid !== undefined && (typeof u.ctwa_clid !== \"string\" || !u.ctwa_clid.trim())) return reject(\"ctwa_clid must be a nonempty string when provided\");\n// Preserve the supplied identifiers; Meta validates their association with the dataset.\nconst hashed = k => Array.isArray(u[k]) && u[k].length > 0 && u[k].every(v => typeof v === \"string\" && /^[a-f0-9]{64}$/.test(v));\nif (!u.ctwa_clid && !hashed(\"ph\") && !hashed(\"em\")) return reject(\"Hashed phone or email required without CTWA\");\nfor (const k of [\"em\",\"ph\",\"fn\",\"ln\",\"ct\",\"st\",\"zp\",\"country\",\"external_id\"]) if (u[k] !== undefined && !hashed(k)) return reject(\"Invalid hashed user_data field: \" + k);\nif (!e.custom_data || !/^[A-Z]{3}$/.test(e.custom_data.currency || \"\") || typeof e.custom_data.value !== \"number\" || !Number.isFinite(e.custom_data.value) || e.custom_data.value <= 0) return reject(\"Valid currency and positive numeric value required\");\nconst payload={data:[e]};\nif (config.mode === \"Test\" || (config.mode === \"Auto\" && input.test_event_code)) {\n if (typeof input.test_event_code !== \"string\" || !input.test_event_code.trim()) return reject(\"Test mode requires the current Meta test_event_code\");\n payload.test_event_code=input.test_event_code.trim();\n} else if (input.test_event_code) {\n return reject(\"Live mode rejects test_event_code; use a separate Test workflow\");\n}\nreturn [{json:{valid:true,config,payload,event_id:e.event_id}}];\n"
       }
     },
     {
@@ -78,8 +78,6 @@
       "parameters": {
         "method": "POST",
         "url": "={{ 'https://graph.facebook.com/' + $json.config.graph_version + '/' + $json.config.dataset_id + '/events' }}",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ $json.payload }}",
@@ -97,6 +95,15 @@
               "responseFormat": "json"
             }
           }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + (typeof $('CAPI Webhook').first().json.body === 'string' ? JSON.parse($('CAPI Webhook').first().json.body) : $('CAPI Webhook').first().json.body).meta.access_token }}"
+            }
+          ]
         }
       },
       "retryOnFail": false,
@@ -199,7 +206,10 @@
   },
   "active": false,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
   },
   "pinData": {},
   "tags": []

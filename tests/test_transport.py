@@ -36,10 +36,13 @@ class TransportTests(unittest.TestCase):
         with patch.object(provider.requests,"post") as post:
             provider.send(self.destination(), body)
         kw = post.call_args.kwargs
-        self.assertIs(kw["json"], body)
+        self.assertEqual(kw["json"]["data"], body["data"])
+        self.assertEqual(kw["json"]["test_event_code"], body["test_event_code"])
+        self.assertEqual(kw["json"]["meta"], {"dataset_id":"123", "graph_version":"v27.0", "access_token":"meta-secret"})
+        self.assertNotIn("meta", body)
         self.assertEqual(kw["headers"]["x-make-apikey"],"synthetic-key")
         self.assertNotIn("Authorization", kw["headers"])
-        self.assertNotIn("meta-secret",str(post.call_args))
+        self.assertNotIn("meta-secret", json.dumps(provider.snapshot(self.destination())))
         self.assertFalse(kw["allow_redirects"])
 
     def test_only_correlated_meta_receipt_is_accepted(self):
@@ -230,12 +233,12 @@ class ReconciliationTests(unittest.TestCase):
 class ConditionalMakeConfigurationTests(unittest.TestCase):
     def destination(self, **kw):
         d=Doc(delivery_transport="Make Webhook",matching_policy="Prefer CTWA, allow hashed matching",
-              page_id="123",dataset_id="456",waba_id=None,graph_version=None)
+              page_id="123",dataset_id="456",waba_id=None,graph_version="v27.0")
         d.update(kw)
-        d.get_password=lambda field,**options: "https://hook.us1.make.com/"+"a"*32 if field=="make_webhook_url" else None
+        d.get_password=lambda field,**options: "https://hook.us1.make.com/"+"a"*32 if field=="make_webhook_url" else ("synthetic-token" if field=="access_token" else None)
         return d
 
-    def test_make_needs_no_meta_token_graph_version_waba_or_api_key(self):
+    def test_make_accepts_meta_connection_without_waba_or_webhook_api_key(self):
         d=self.destination()
         provider.validate_delivery(d)
         self.assertEqual(provider.make_headers(d),{"Content-Type":"application/json"})
@@ -244,15 +247,14 @@ class ConditionalMakeConfigurationTests(unittest.TestCase):
         self.assertNotIn("x-make-apikey",post.call_args.kwargs["headers"])
 
     def test_make_still_requires_page_dataset_and_ctwa_identity(self):
-        for kw in ({"page_id":None},{"dataset_id":"invalid"},{"matching_policy":"CTWA required"}):
+        for kw in ({"page_id":None},{"dataset_id":"invalid"},{"waba_id":"invalid"}):
             with self.assertRaises(ValueError):provider.validate_configuration(self.destination(**kw))
 
-    def test_direct_requires_version_waba_and_token(self):
-        d=self.destination(delivery_transport="Direct Meta")
+    def test_direct_requires_version_and_token_without_waba(self):
+        d=self.destination(delivery_transport="Direct Meta",graph_version=None)
+        d.get_password=lambda *a,**k:None
         with self.assertRaises(ValueError):provider.validate_delivery(d)
         d.graph_version="v27.0"
-        with self.assertRaises(ValueError):provider.validate_delivery(d)
-        d.waba_id="789"
         with self.assertRaisesRegex(ValueError,"access token"):provider.validate_delivery(d)
         d.get_password=lambda *a,**k:"synthetic-token"
         provider.validate_delivery(d)
@@ -261,28 +263,40 @@ class ConditionalMakeConfigurationTests(unittest.TestCase):
         self.assertEqual(post.call_args.args[0],"https://graph.facebook.com/v27.0/456/events")
         self.assertEqual(post.call_args.kwargs["headers"]["Authorization"],"Bearer synthetic-token")
 
-    def test_hashed_payload_omits_stored_waba_but_ctwa_requires_it(self):
+    def test_hashed_payload_omits_stored_waba_and_ctwa_allows_it_absent(self):
         helper=workflow.WorkflowTests();helper.setUp()
         inv=helper.invoice(capi_conversion_channel="WhatsApp")
         with patch.object(payload,"sources",return_value=({"em":["hash"]},[])):
             body,_,_=payload.build(inv,Doc(),self.destination(waba_id="789"),helper.settings,datetime(2026,12,1))
             self.assertNotIn("whatsapp_business_account_id",body["data"][0]["user_data"])
-            with self.assertRaisesRegex(ValueError,"WABA ID"):
-                payload.build(inv,Doc(capi_ctwa_clid="click"),self.destination(),helper.settings,datetime(2026,12,1))
+            for transport in ("Meta", "Make", "N8N"):
+                dest = self.destination(delivery_transport=transport, matching_policy="CTWA required", graph_version="v27.0")
+                provider.validate_configuration(dest)
+                body,_,_=payload.build(inv,Doc(capi_ctwa_clid="click"),dest,helper.settings,datetime(2026,12,1))
+                self.assertEqual(body["data"][0]["user_data"]["ctwa_clid"], "click")
+                self.assertNotIn("whatsapp_business_account_id",body["data"][0]["user_data"])
+
+    def test_direct_ctwa_without_waba_verifies_dataset_access(self):
+        dest = self.destination(delivery_transport="Meta", matching_policy="CTWA required", graph_version="v27.0")
+        dest.get_password = lambda *a, **k: "synthetic-token"
+        response = MagicMock(status_code=200)
+        response.json.return_value = {"id": "456"}
+        with patch.object(provider.requests, "get", return_value=response) as get:
+            self.assertTrue(provider.verify(dest)[0])
+        self.assertEqual(get.call_args.args[0], "https://graph.facebook.com/v27.0/456")
 
 
-class OptionalMakeDatasetTests(unittest.TestCase):
-    def test_make_without_dataset_passes_configuration_and_receipt(self):
-        d=Doc(delivery_transport="Make Webhook",matching_policy="Prefer CTWA, allow hashed matching",page_id="123")
-        provider.validate_configuration(d)
-        response=MagicMock(status_code=200)
-        response.json.return_value={"event_id":"E","meta_http_status":200,"meta_response":{"events_received":1}}
-        body={"data":[{"event_id":"E"}]}
-        status, info=provider.classify_delivery(d,body,response)
-        self.assertEqual(status,"Meta Accepted")
-        self.assertFalse(info["dataset_cross_checked"])
-        response.json.return_value["event_id"]="wrong"
-        self.assertEqual(provider.classify_delivery(d,body,response)[0],"Unknown")
+class RequiredMetaConnectionTests(unittest.TestCase):
+    def test_all_transports_require_meta_fields(self):
+        helper=ConditionalMakeConfigurationTests()
+        for transport in ("Meta", "Make", "N8N"):
+            for field in ("dataset_id", "graph_version", "page_id"):
+                with self.subTest(transport=transport, field=field):
+                    d=helper.destination(delivery_transport=transport, **{field: ""})
+                    with self.assertRaises(ValueError):provider.validate_configuration(d)
+            d=helper.destination(delivery_transport=transport)
+            d.get_password=lambda *a, **k: None
+            with self.assertRaisesRegex(ValueError,"access token"):provider.validate_delivery(d)
 
     def test_direct_without_dataset_is_rejected(self):
         d=Doc(delivery_transport="Direct Meta",page_id="123",waba_id="456",graph_version="v27.0")

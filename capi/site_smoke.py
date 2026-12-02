@@ -21,7 +21,8 @@ def run():
     try:
         dest = frappe.get_doc({
             "doctype": "CAPI Destination", "destination_name": prefix,
-            "enabled": 0, "waba_id": "123", "dataset_id": "456",
+            "enabled": 0, "delivery_transport": "Meta", "page_id": "789",
+            "waba_id": "123", "dataset_id": "456",
             "graph_version": "v27.0", "access_token": "synthetic-smoke-token",
         }).insert(ignore_permissions=True)
         destination_name = dest.name
@@ -85,10 +86,11 @@ def transport_upgrade():
             dest = frappe.get_doc({"doctype":"CAPI Destination", "destination_name":prefix,
                 "enabled":1, "delivery_transport":"Make Webhook",
                 "matching_policy":"Prefer CTWA, allow hashed matching", "page_id":"123",
-                "waba_id":"", "dataset_id":"", "graph_version":"",
+                "waba_id":"", "dataset_id":"789", "graph_version":"v27.0",
+                "access_token":"synthetic-meta-token",
                 "make_webhook_url":"https://hook.us1.make.com/" + "a"*32,
                 "make_api_key":"synthetic-smoke-key", "test_event_code":"TEST-SMOKE"}).insert(ignore_permissions=True)
-            for field in ("make_webhook_url", "make_api_key"):
+            for field in ("make_webhook_url", "make_api_key", "access_token"):
                 stored = frappe.db.get_value("__Auth", {"doctype":"CAPI Destination", "name":dest.name,
                                                         "fieldname":field}, "password", order_by="name")
                 assert stored and stored != dest.get_password(field)

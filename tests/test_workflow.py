@@ -238,7 +238,7 @@ class DeliverySafetyTests(unittest.TestCase):
         import time
         self.settings.delivery_mode = "Live"
         dest=Doc(name="D",enabled=1,verification_status="Verified",graph_version="v27.0",
-                 waba_id="1",dataset_id="2",page_id=None)
+                 waba_id="1",dataset_id="2",page_id="3")
         dest.get_password=lambda *a,**k:"synthetic"
         event=Doc(name="E",status="Pending",sales_invoice="INV",customer="CUST",
                   source_encounter="ENC",destination="D",delivery_mode="Live",

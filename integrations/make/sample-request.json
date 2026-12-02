@@ -21,5 +21,10 @@
       }
     }
   ],
-  "test_event_code": "REPLACE_TEST_CODE"
+  "test_event_code": "REPLACE_TEST_CODE",
+  "meta": {
+    "dataset_id": "123",
+    "graph_version": "v27.0",
+    "access_token": "SYNTHETIC_META_TOKEN"
+  }
 }

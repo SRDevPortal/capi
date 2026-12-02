@@ -35,3 +35,5 @@ doc_events = {
 }
 
 doctype_js = {"Customer": "public/js/customer.js", "Chat Channel Account": "public/js/channel_account.js"}
+
+app_include_css = ["/assets/capi/css/destination.css?v=20261202-6"]

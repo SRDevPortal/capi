@@ -17,24 +17,24 @@ One scenario per CAPI Destination
    ERP still sends a normal JSON object with ``data``, not a value wrapper.
    Set the webhook URL in the destination. If authentication is enabled, enter
    the same API key; otherwise leave Make Webhook API Key blank.
-3. Module 2: create its JSON structure using sample-request.json. Require one
-   data item with event_id. Include optional test_event_code and optional
-   user_data.ctwa_clid. The original raw JSON, including all hashed fields and
-   optional keys, passes to Meta unchanged; the parsed copy is for the key only.
+3. Module 2: generate its JSON structure from sample-request.json. Require one
+   data item with event_id and meta.dataset_id, meta.graph_version, meta.access_token.
+   Keep test_event_code and user_data.ctwa_clid optional. Module 5 (Create JSON)
+   needs a separate structure containing only data and optional test_event_code,
+   preserving all fields within data. Configure it to omit absent optional values:
+   Live requests must not acquire a blank/null test_event_code. Never include meta
+   in module 5 or forward the original raw webhook body to Meta.
 4. Create one data store using sample-data-store.json (state and receipt text).
-   Bind BOTH modules 3 and 8 to it. Module 3 must ADD with overwrite disabled.
-   A duplicate key/error returns 409 without reaching Meta. An unfinished claim
-   stays Sending and must never be automatically deleted or retried.
-5. Replace REPLACE_DATASET_ID in modules 3, 6, 7, and 8 with the SAME dataset
-   selected in Make. Dataset ID is optional in CAPI Destination; if entered there,
-   it must match this value. Replace REPLACE_GRAPH_VERSION in module 6.
-   The key includes test_event_code (or LIVE), separating test and live receipts.
-6. Module 6: select API key authentication and create a secured HTTP v4 keychain
-   that supplies the Authorization header with value ``Bearer <Meta token>``.
-   Do not put a literal token in the blueprint or headers mapper. Leave redirects
-   OFF, timeout 40 seconds, parse response ON, and stopOnHttpError OFF so explicit
-   Meta 4xx responses reach the result mapper. The template has no usable auth
-   until you complete this step. Rotate the token from the earlier exported file.
+   Bind modules 3 and 8 to it. Module 3 must ADD with overwrite disabled.
+   Duplicate claims return 409 without reaching Meta; unfinished claims stay Sending.
+5. Dataset and Graph version are mapped from 2.meta.dataset_id and
+   2.meta.graph_version. The same dataset is used in the deduplication key and
+   receipt. There is no separate Expected Dataset ID or hard-coded dataset.
+6. Module 6 uses the mapped Authorization header: Bearer followed by
+   2.meta.access_token. No separate stored Meta credential is needed. Its body
+   is module 5 JSON, excluding connection credentials. Leave redirects OFF,
+   timeout 40 seconds, parse response ON and stopOnHttpError OFF. Keep the
+   scenario confidential so incoming credentials are not retained in run history.
 7. Module 7: create the response JSON structure using sample-response.json.
    Keep numeric status/error/count fields numeric. This preserves only codes,
    count, trace, event ID, and dataset ID; it does not cache raw error messages.
@@ -69,16 +69,16 @@ References
 ----------
 https://apps.make.com/gateway
 https://apps.make.com/http
+https://apps.make.com/json
 https://developers.facebook.com/documentation/ads-commerce/conversions-api/business-messaging
 
-Minimal ERP configuration for your hashed-only Make flow
--------------------------------------------------------
-Destination Name, Make Webhook transport, Prefer CTWA/hashed fallback policy,
-Page ID and Make Webhook URL. Dataset ID is optional in ERP (Make still needs
-it in the Meta endpoint URL). WABA is optional until a CTWA click
-is used. Graph Version and Meta Access Token belong to Make for this transport.
-A Test Event Code is required in Meta Test Events mode. Direct Meta remains a
-separate choice requiring Dataset ID, WABA, Graph Version, and encrypted access token.
+Required ERP configuration
+--------------------------
+All routes require Dataset ID, Graph API Version, Access Token and Page ID.
+Make also requires Webhook URL. WABA ID and Webhook API Key are optional.
+The webhook receives these Meta credentials in meta at dispatch; CAPI stored event
+and audit payloads exclude them. Existing scenarios must update their mappings
+before Live delivery. A Test Event Code is required for synthetic/Meta test events.
 
 Version 0.2 receipt contract
 ----------------------------

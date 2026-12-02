@@ -17,4 +17,4 @@ frappe = ">=15.0.0,<16.0.0"
 include = ["capi*"]
 
 [tool.setuptools.package-data]
-capi = ["**/*.json", "**/*.js", "**/*.txt"]
+capi = ["**/*.json", "**/*.js", "**/*.txt", "**/*.css"]

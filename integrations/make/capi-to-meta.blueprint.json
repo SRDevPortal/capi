@@ -51,7 +51,7 @@
         "datastore": 0
       },
       "mapper": {
-        "key": "REPLACE_DATASET_ID:{{ifempty(2.test_event_code; \"LIVE\")}}:{{2.data[1].event_id}}",
+        "key": "{{2.meta.dataset_id}}:{{ifempty(2.test_event_code; \"LIVE\")}}:{{2.data[1].event_id}}",
         "overwrite": false,
         "data": {
           "state": "Sending",
@@ -106,6 +106,26 @@
       ]
     },
     {
+      "id": 5,
+      "module": "json:CreateJSON",
+      "version": 1,
+      "parameters": {
+        "type": "",
+        "space": ""
+      },
+      "mapper": {
+        "data": "{{2.data}}",
+        "test_event_code": "{{2.test_event_code}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Meta Event Body (exclude connection details)"
+        }
+      }
+    },
+    {
       "id": 6,
       "module": "http:MakeRequest",
       "version": 4,
@@ -114,9 +134,14 @@
         "authenticationType": "noAuth"
       },
       "mapper": {
-        "url": "https://graph.facebook.com/REPLACE_GRAPH_VERSION/REPLACE_DATASET_ID/events",
+        "url": "https://graph.facebook.com/{{2.meta.graph_version}}/{{2.meta.dataset_id}}/events",
         "method": "post",
-        "headers": [],
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{2.meta.access_token}}"
+          }
+        ],
         "timeout": 40,
         "contentType": "json",
         "inputMethod": "jsonString",
@@ -124,7 +149,7 @@
         "parseResponse": true,
         "allowRedirects": false,
         "stopOnHttpError": false,
-        "jsonStringBodyContent": "{{1.value}}",
+        "jsonStringBodyContent": "{{5.json}}",
         "requestCompressedContent": true
       },
       "metadata": {
@@ -184,7 +209,7 @@
       },
       "mapper": {
         "event_id": "{{2.data[1].event_id}}",
-        "dataset_id": "REPLACE_DATASET_ID",
+        "dataset_id": "{{2.meta.dataset_id}}",
         "meta_http_status": "{{6.statusCode}}",
         "meta_error_code": "{{ifempty(6.data.error.code; 0)}}",
         "meta_error_subcode": "{{ifempty(6.data.error.error_subcode; 0)}}",
@@ -210,7 +235,7 @@
         "datastore": 0
       },
       "mapper": {
-        "key": "REPLACE_DATASET_ID:{{ifempty(2.test_event_code; \"LIVE\")}}:{{2.data[1].event_id}}",
+        "key": "{{2.meta.dataset_id}}:{{ifempty(2.test_event_code; \"LIVE\")}}:{{2.data[1].event_id}}",
         "data": {
           "state": "Completed",
           "receipt": "{{7.json}}"

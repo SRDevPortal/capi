@@ -1,66 +1,57 @@
-CAPI to Meta through n8n
-========================
+CAPI to Meta through N8N
+=======================
 Import capi-to-meta.workflow.json using Import from File. It is inactive and
-contains no credentials. Uses core Webhook, Code, If, HTTP Request and Respond
-nodes. Validate import on your installed n8n version before publishing.
+contains no credentials. Validate the import on your installed N8N version.
 
-1. Create a Header Auth credential for the inbound webhook: name x-capi-key,
-   value your generated private key. Select it in CAPI Webhook.
-2. Create a SEPARATE Header Auth credential for Meta: name Authorization,
-   value Bearer YOUR_META_ACCESS_TOKEN. Select it in Send to Meta. Do not paste
-   tokens into code or URL. Replace previously exposed tokens before use.
-3. Config uses dataset_id 1634164988755252, graph_version v21.0 and mode Live.
-   Page ID is read from incoming user_data.page_id; WABA is not required or added.
-   Optional ctwa_clid is forwarded unchanged. Dataset ID is the
-   endpoint target, not an extra required field in the incoming JSON. Meta may
-   upgrade a deprecated API version even when the URL specifies v21.0.
-4. In Live the payload has only data, with no test_event_code. Supplying a test
-   code is rejected rather than silently turning a synthetic test into live data.
-   For synthetic testing duplicate the workflow, use a different webhook path,
-   set mode Test and send the active session's test_event_code. The n8n Test URL
-   alone does NOT make a Meta event test traffic.
-5. Listen for Test Event and POST the existing Postman JSON to the displayed Test
-   URL with Content-Type application/json and x-capi-key. Payload values must be
-   substituted: no literal {{variables}}, asterisks or escaped JSON strings.
-   Phone/email/name/country must already be normalized and SHA-256 hashed. The
-   workflow does not hash again, regenerate timestamps or change event IDs.
-6. Inspect the Meta response. Receipt includes event_id, dataset_id,
-   meta_http_status, error codes, warning count, count received and trace ID.
-   Outer HTTP 200 is only an envelope: check meta_http_status, events_received
-   and meta_warning_count. Unknown outcomes return 502 and must be investigated.
-7. Publish/activate and use the Production URL. Configure your n8n proxy timeout
-   above the 40-second Meta timeout. Keep automatic HTTP retry disabled.
+1. Import the bundled inactive workflow. Dataset ID, Graph API Version and Meta
+   Access Token now come from the incoming meta object; there are no hard-coded
+   dataset/version placeholders or separate Meta credential to configure.
+   Auto mode preserves test_event_code; requests without it are Live.
+2. Webhook authentication is optional. With a key, create a Header Auth credential
+   for CAPI Webhook: name x-capi-key, value your chosen key. Without a key, change
+   CAPI Webhook Authentication to None and leave ERP Webhook API Key blank.
+3. Publish/activate the workflow. In CAPI Destination select N8N and enter its
+   Production Webhook URL. Use HTTPS port 443 and /webhook/... on a public hostname.
+   Test URLs, private/local networks, redirects, URL credentials and queries are refused.
+4. In Meta Connection enter Dataset ID, Graph API Version, Access Token and Page ID.
+   WABA ID is optional. Receipts are checked against that same Dataset ID.
+   Send to Meta reads incoming meta.access_token into its Authorization header;
+   it sends only data and optional test_event_code to the Meta events endpoint.
+   Execution persistence is disabled in the template because the webhook receives
+   credentials. Manual debugging can display the incoming token; avoid exporting it.
+5. Save configuration while CAPI is disabled. To test, select Local Preview in
+   CAPI Settings before enabling CAPI. Add a current Meta Test Event Code to the
+   destination, save, then use Verify Connection and Send Test Event. The test
+   action sends synthetic data with that code even in Local Preview. Normal
+   invoice processing in Local Preview never sends externally. Confirm the test
+   in Meta Events Manager before selecting Meta Test Events or Live processing.
+6. Keep automatic HTTP retries disabled. Set your proxy timeout above the
+   40-second Meta timeout. CAPI waits up to 70 seconds for the webhook response.
 
-Multiple destinations
----------------------
-Duplicate this workflow per Page/WABA/dataset/token combination and give each a
-unique webhook path. Multiple Interakt accounts may share that destination.
-The incoming Page ID is checked for numeric format, not ownership or association.
-Meta validates the supplied identifiers against the configured dataset. Different
-Page IDs do not automatically select different datasets. This template handles
-WhatsApp Purchase events only.
+Payload and receipt
+-------------------
+The workflow preserves event IDs, event times, hashes and payload fields. It
+supports WhatsApp, phone, physical-store and website Purchase events. It never
+hashes customer information again or regenerates the conversion timestamp.
+The response includes event_id, dataset_id, meta_http_status, meta_response and
+meta_warning_count. An outer HTTP 200 alone is not Meta acceptance. Missing,
+conflicting or uncorrelated receipts must be investigated, not blindly retried.
+Use Reconcile Webhook Receipt on uncertain CAPI events once a correlated result
+is available; that action records the receipt without sending another request.
 
-Current ERP compatibility
--------------------------
-CAPI v0.2 only accepts Make-hosted URLs in Make Webhook transport. This workflow
-is usable with Postman now; it is NOT yet directly selectable in CAPI Destination.
-An n8n transport update must add destination URL/auth fields, allowed HTTPS host
-validation, conditional form fields, timeouts and correlated receipt handling.
-Do not paste an n8n URL into the existing Make field or disable host checks.
-The returned receipt already follows the CAPI Make receipt contract.
+Use one workflow per destination/dataset/token combination. Page ID does not
+select a dataset automatically. An N8N Test URL does not make an event Meta test
+traffic; only test_event_code does that.
 
 Delivery limits
 ---------------
-This forwarding workflow has no persistent idempotency store. Stable event IDs
-are preserved, but a second invocation sends again. Before unattended production
-use, add a durable atomic claim keyed by dataset + mode + event_name + event_id
-and cache completed receipts. Block concurrent/uncertain claims; do not replay
-whole executions after a timeout. Do not use workflow static data as a lock.
-CAPI's own invoice deduplication does not cover manual Postman retries.
-No real Meta request or n8n account import was performed while building this file.
+The bundled workflow has no persistent idempotency store. Stable IDs are preserved
+and CAPI prevents automatic replay of uncertain sends, but manual workflow retries
+can still forward again. Before enabling independent retries or additional senders,
+add a durable atomic claim keyed by dataset + mode + event_name + event_id and
+cache completed receipts. Block uncertain/in-progress claims. Do not use workflow
+static data as a lock or restart whole executions after a timeout.
 
-References
-----------
-https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/
-https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/
-https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.respondtowebhook/
+No N8N workflow is imported or published by installing CAPI. No Meta requests are
+made during install or migration. Import, credentials and Meta acceptance must be
+verified in your own environment.

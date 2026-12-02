@@ -1,4 +1,4 @@
-"""Direct Meta and authenticated Make delivery; credentials never enter audit snapshots."""
+"""Direct Meta and authenticated Make/N8N delivery; credentials never enter audit snapshots."""
 import re
 import hashlib
 import json
@@ -63,10 +63,10 @@ def verification_result(status_code, body, expected_dataset):
 
 def verify(destination):
     validate_delivery(destination)
-    if transport(destination) == "Make Webhook":
-        return True, "Make configuration checked locally. Run Send Test Event to verify Meta delivery."
-    if destination.get("matching_policy") == "Prefer CTWA, allow hashed matching":
-        if not str(destination.get("page_id") or "").isdigit():
+    if is_webhook(destination):
+        return True, "Webhook configuration checked locally. Run Send Test Event to verify Meta delivery."
+    if destination.get("matching_policy") == "Prefer CTWA, allow hashed matching" or not destination.get("waba_id"):
+        if destination.get("matching_policy") == "Prefer CTWA, allow hashed matching" and not str(destination.get("page_id") or "").isdigit():
             return False, "Page ID is required for hashed matching"
         # Read-only access check; no dataset creation or association mutation.
         url = endpoint(destination, destination.dataset_id, "events").removesuffix("/events")
@@ -117,8 +117,22 @@ def classify(response):
     return "Unknown", info
 
 
+def webhook_payload(destination, payload):
+    """Attach credentials only at dispatch; never mutate the persisted event body."""
+    validate_configuration(destination)
+    token = headers(destination)["Authorization"].removeprefix("Bearer ")
+    return dict(payload, meta={"dataset_id": destination.dataset_id,
+                               "graph_version": destination.graph_version,
+                               "access_token": token})
+
+
 def send(destination, payload):
-    if transport(destination) == "Make Webhook":
+    if is_webhook(destination):
+        payload = webhook_payload(destination, payload)
+    if transport(destination) == "N8N":
+        from capi.n8n_transport import send as send_n8n
+        return send_n8n(destination, payload)
+    if is_webhook(destination):
         return requests.post(webhook_url(destination), headers=make_headers(destination),
                              json=payload, timeout=(10, 70), allow_redirects=False)
     return requests.post(endpoint(destination, destination.dataset_id, "events"),
@@ -131,7 +145,12 @@ CONFIG_FIELDS = ASSET_FIELDS + ("delivery_transport", "matching_policy", "conten
 
 
 def transport(destination):
-    return destination.get("delivery_transport") or "Direct Meta"
+    value = destination.get("delivery_transport") or "Direct Meta"
+    return {"Meta": "Direct Meta", "Make": "Make Webhook"}.get(value, value)
+
+
+def is_webhook(destination):
+    return transport(destination) in ("Make Webhook", "N8N")
 
 
 def snapshot(destination):
@@ -155,6 +174,8 @@ def configuration_matches(destination, frozen):
 
 def fingerprint(destination):
     data = dict(snapshot(destination), receipt_contract_version=2)
+    if is_webhook(destination):
+        data["webhook_request_version"] = 2  # ERP-provided Meta connection envelope.
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
@@ -181,27 +202,28 @@ def make_headers(destination):
 def validate_configuration(destination):
     """Validate public fields independently of credentials and transport endpoints."""
     dataset = destination.get("dataset_id")
-    if (dataset or transport(destination) == "Direct Meta") and not str(dataset or "").isdigit():
-        raise ValueError("Dataset ID is required for Direct Meta and must contain digits only when supplied")
+    if not str(dataset or "").isdigit():
+        raise ValueError("Dataset ID is required and must contain digits only")
     for field, label in (("page_id", "Page ID"), ("waba_id", "WABA ID")):
         if destination.get(field) and not str(destination.get(field)).isdigit():
             raise ValueError(label + " must contain digits only")
-    fallback = destination.get("matching_policy") == "Prefer CTWA, allow hashed matching"
-    if (transport(destination) == "Make Webhook" or fallback) and not destination.get("page_id"):
-        raise ValueError("Page ID is required for Make delivery and hashed WhatsApp matching")
+    if not destination.get("page_id"):
+        raise ValueError("Page ID is required")
+    endpoint(destination, destination.dataset_id, "events")
     if transport(destination) == "Direct Meta":
-        endpoint(destination, destination.dataset_id, "events")
-        endpoint(destination, destination.get("waba_id"), "dataset")
-    elif transport(destination) == "Make Webhook":
-        if not fallback and not destination.get("waba_id"):
-            raise ValueError("CTWA matching requires a WABA ID")
-    else:
+        if destination.get("waba_id"):
+            endpoint(destination, destination.waba_id, "dataset")
+    elif not is_webhook(destination):
         raise ValueError("Unsupported delivery transport")
 
 
 def validate_delivery(destination):
     validate_configuration(destination)
-    if transport(destination) == "Make Webhook":
+    headers(destination)
+    if transport(destination) == "N8N":
+        from capi.n8n_transport import validate
+        validate(destination)
+    elif is_webhook(destination):
         webhook_url(destination)
         make_headers(destination)
     elif transport(destination) == "Direct Meta":
@@ -211,7 +233,7 @@ def validate_delivery(destination):
 
 
 def classify_delivery(destination, payload, response):
-    if transport(destination) != "Make Webhook":
+    if not is_webhook(destination):
         return classify(response)
     try:
         body = response.json()
@@ -220,14 +242,14 @@ def classify_delivery(destination, payload, response):
     if not isinstance(body, dict) or "meta_response" not in body:
         if 200 <= response.status_code < 300:
             return "Webhook Accepted", {"http_status": response.status_code,
-                                        "reason": "Make receipt only; Meta delivery is unconfirmed"}
+                                        "reason": "Webhook receipt only; Meta delivery is unconfirmed"}
         return "Unknown", {"http_status": response.status_code,
-                           "reason": "No correlated Meta result; reconcile the Make execution"}
+                           "reason": "No correlated Meta result; reconcile the webhook execution"}
     expected_event = payload["data"][0].get("event_id")
     expected_dataset = destination.get("dataset_id")
     if (not expected_event or body.get("event_id") != expected_event
             or (expected_dataset and str(body.get("dataset_id")) != str(expected_dataset))):
-        return "Unknown", {"http_status": response.status_code, "reason": "Make receipt identity mismatch"}
+        return "Unknown", {"http_status": response.status_code, "reason": "Webhook receipt identity mismatch"}
     code = body.get("meta_http_status")
     if type(code) is not int or not 100 <= code <= 599:
         return "Unknown", {"reason": "Missing valid Meta HTTP status"}
@@ -235,7 +257,7 @@ def classify_delivery(destination, payload, response):
     # The bundled Make template emits sanitized error codes outside meta_response.
     error_code = body.get("meta_error_code")
     if error_code is not None and (type(error_code) is not int or error_code < 0):
-        return "Unknown", {"reason": "Malformed Make error code"}
+        return "Unknown", {"reason": "Malformed webhook error code"}
     if error_code and isinstance(meta_body, dict):
         meta_body = dict(meta_body, error={"code": error_code,
                                          "error_subcode": body.get("meta_error_subcode")})
@@ -245,14 +267,14 @@ def classify_delivery(destination, payload, response):
             return meta_body
     status, info = classify(MetaResponse())
     if not 200 <= response.status_code < 300 and status == "Meta Accepted":
-        return "Unknown", {"reason": "Conflicting Make and Meta response statuses"}
-    # A sanitized Make receipt may carry a count rather than raw messages.
+        return "Unknown", {"reason": "Conflicting webhook and Meta response statuses"}
+    # A sanitized Webhook receipt may carry a count rather than raw messages.
     # Missing metadata confirms receipt but cannot establish a clean test result.
     if isinstance(meta_body, dict):
         count = body.get("meta_warning_count")
         if count is not None:
             if type(count) is not int or count < 0:
-                return "Unknown", {"reason": "Malformed Make warning count"}
+                return "Unknown", {"reason": "Malformed webhook warning count"}
             info["warning_count"] = max(info.get("warning_count", 0), count)
         info["warning_metadata_present"] = "messages" in meta_body or count is not None
     info["webhook_http_status"] = response.status_code
@@ -271,7 +293,7 @@ def test_receipt_result(status, info):
     if info.get("test_session_invalid"):
         return False, "Meta received the event but the test session is invalid. Open the matching dataset/action source Test Events session and use its current code."
     if info.get("warning_count"):
-        return False, "Meta received the event with warnings. Review the Meta response in Make before verifying again."
+        return False, "Meta received the event with warnings. Review the Meta response in your webhook workflow before verifying again."
     if not info.get("warning_metadata_present"):
-        return False, "Meta receipt confirmed, but Make omitted warning metadata. Return meta_response.messages or meta_warning_count, then repeat the test."
+        return False, "Meta receipt confirmed, but The webhook omitted warning metadata. Return meta_response.messages or meta_warning_count, then repeat the test."
     return True, "Meta confirmed test receipt without reported warnings; confirm visibility in Events Manager."
