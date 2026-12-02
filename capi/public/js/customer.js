@@ -1,5 +1,7 @@
 frappe.ui.form.on("Customer", {
- refresh(frm) {
+ async refresh(frm) {
+  const {message: enabled} = await frappe.call("capi.api.processing_enabled");
+  if (!enabled) return;
   if (!frm.is_new() && frappe.user.has_role("System Manager"))
    frm.add_custom_button(__("Correct Meta Acquisition"), () => frappe.prompt([
     {fieldname:"conversation",fieldtype:"Link",options:"Chat Conversation",label:"Original Conversation",reqd:1},

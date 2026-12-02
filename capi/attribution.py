@@ -1,5 +1,6 @@
 """Original acquisition is immutable in normal workflows."""
 import frappe
+from capi.events import is_enabled
 
 FIELDS = ("capi_destination", "capi_source_lead", "capi_source_conversation",
           "capi_channel_account", "capi_ctwa_clid", "capi_ad_id",
@@ -46,12 +47,16 @@ def lead_snapshot(lead_name):
 
 
 def capture_lead(doc, method=None):
+    if not is_enabled():
+        return
     if not doc.get("linked_crm_lead") or not frappe.db.has_column("CRM Lead", "capi_destination"):
         return
     lead_snapshot(doc.linked_crm_lead)
 
 
 def capture_encounter(doc, method=None):
+    if not is_enabled():
+        return
     if not doc.get("patient") or not doc.get("sr_source_crm_lead"):
         return
     customer = frappe.db.get_value("Patient", doc.patient, "customer")
@@ -103,6 +108,8 @@ def from_invoice(invoice):
 
 
 def protect_customer(doc, method=None):
+    if not is_enabled():
+        return
     if getattr(frappe.flags, "capi_correction", False) or doc.is_new():
         return
     old = doc.get_doc_before_save()
@@ -111,6 +118,8 @@ def protect_customer(doc, method=None):
 
 
 def before_rename(doc, method, old, new, merge=False):
+    if not is_enabled():
+        return
     if not merge:
         return
     target = frappe.get_doc(doc.doctype, new)

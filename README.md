@@ -14,6 +14,10 @@ then run:
 
 Installation creates CAPI-owned DocTypes and capi_* custom fields. Defaults:
 disabled, Local Preview, Paid only. Existing Meta tokens are not imported.
+While disabled, CAPI business-document hooks and queued processing return without
+processing or enforcing CAPI-specific restrictions. Manual preview, verification,
+transport tests, correction, backfill and retry actions require Enabled. Settings
+and destination configuration remain available so the app can be configured first.
 Required apps: ERPNext, Healthcare, CRM, WA Chat Hub, with the clinic field
 contract validated by capi.install.before_install.
 

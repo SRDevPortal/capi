@@ -66,6 +66,8 @@ def clear_seen():
 
 
 def enqueue_trigger(name):
+    if not is_enabled():
+        return
     try:
         frappe.enqueue("capi.api.process_trigger", trigger_name=name, queue="short",
                        job_id="capi-trigger-" + name, deduplicate=True)

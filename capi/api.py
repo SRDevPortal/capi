@@ -35,6 +35,8 @@ def safe_detail(message):
 
 
 def process_trigger(trigger_name):
+    if not settings_doc().enabled:
+        return
     frappe.db.sql("select name from `tabCAPI Invoice Trigger` where name=%s for update", trigger_name)
     trigger = frappe.get_doc("CAPI Invoice Trigger", trigger_name)
     if trigger.status != "Pending":
@@ -68,6 +70,8 @@ def process_trigger(trigger_name):
 
 
 def evaluate(invoice_name, occurred_at):
+    if not settings_doc().enabled:
+        return
     # Serialize independent requests for the same invoice before checking uniqueness.
     frappe.db.sql("select name from `tabSales Invoice` where name=%s for update", invoice_name)
     existing = frappe.db.get_value("CAPI Conversion Event", {"sales_invoice": invoice_name}, ["name", "status"], as_dict=True)
@@ -114,6 +118,8 @@ def evaluate(invoice_name, occurred_at):
 
 
 def enqueue_delivery(name):
+    if not settings_doc().enabled:
+        return
     try:
         frappe.enqueue("capi.api.deliver", event_name=name, queue="short",
                        job_id="capi-delivery-" + name, deduplicate=True)
@@ -122,6 +128,8 @@ def enqueue_delivery(name):
 
 
 def deliver(event_name):
+    if not settings_doc().enabled:
+        return
     frappe.db.sql("select name from `tabCAPI Conversion Event` where name=%s for update", event_name)
     event = frappe.get_doc("CAPI Conversion Event", event_name)
     if event.status != "Pending":
@@ -194,6 +202,8 @@ def deliver(event_name):
 @frappe.whitelist()
 def preview_invoice(invoice_name):
     frappe.only_for("System Manager")
+    if not settings_doc().enabled:
+        frappe.throw("Enable CAPI in CAPI Settings first")
     settings, invoice, customer, reason = current_context(invoice_name)
     if reason:
         return {"eligible": False, "reason": reason}
@@ -210,6 +220,8 @@ def preview_invoice(invoice_name):
 @frappe.whitelist()
 def verify_destination(destination_name):
     frappe.only_for("System Manager")
+    if not settings_doc().enabled:
+        frappe.throw("Enable CAPI in CAPI Settings first")
     destination = frappe.get_doc("CAPI Destination", destination_name)
     try:
         valid, detail = provider.verify(destination)
@@ -224,6 +236,8 @@ def verify_destination(destination_name):
 @frappe.whitelist()
 def process_pending():
     frappe.only_for("System Manager")
+    if not settings_doc().enabled:
+        frappe.throw("Enable CAPI in CAPI Settings first")
     from capi.events import enqueue_trigger
     if not settings_doc().enabled:
         frappe.throw("Enable CAPI processing first")
@@ -237,6 +251,8 @@ def process_pending():
 @frappe.whitelist()
 def reprocess_trigger(trigger_name):
     frappe.only_for("System Manager")
+    if not settings_doc().enabled:
+        frappe.throw("Enable CAPI in CAPI Settings first")
     from capi.events import enqueue_trigger
     trigger = frappe.get_doc("CAPI Invoice Trigger", trigger_name)
     if trigger.status not in ("Failed", "Pending"):
@@ -248,6 +264,8 @@ def reprocess_trigger(trigger_name):
 @frappe.whitelist()
 def reevaluate(event_name):
     frappe.only_for("System Manager")
+    if not settings_doc().enabled:
+        frappe.throw("Enable CAPI in CAPI Settings first")
     frappe.db.sql("select name from `tabCAPI Conversion Event` where name=%s for update", event_name)
     event = frappe.get_doc("CAPI Conversion Event", event_name)
     if event.status not in ("Skipped", "Local Preview", "Tested", "Failed"):
@@ -262,6 +280,8 @@ def reevaluate(event_name):
 @frappe.whitelist()
 def correct_acquisition(customer_name, conversation_name, reason):
     frappe.only_for("System Manager")
+    if not settings_doc().enabled:
+        frappe.throw("Enable CAPI in CAPI Settings first")
     if not (reason or "").strip():
         frappe.throw("A correction reason is required")
     convo = frappe.get_doc("Chat Conversation", conversation_name)
@@ -292,6 +312,8 @@ def correct_acquisition(customer_name, conversation_name, reason):
 @frappe.whitelist()
 def backfill_customers(after_name="", apply=False):
     frappe.only_for("System Manager")
+    if not settings_doc().enabled:
+        frappe.throw("Enable CAPI in CAPI Settings first")
     apply = bool(frappe.utils.cint(apply))
     rows = frappe.get_all("Customer", filters={"name": [">", after_name]},
                           pluck="name", order_by="name", limit_page_length=100)
@@ -328,6 +350,8 @@ def test_destination(destination_name):
     import uuid
     from capi.matching import digest
     frappe.only_for("System Manager")
+    if not settings_doc().enabled:
+        frappe.throw("Enable CAPI in CAPI Settings first")
     destination = frappe.get_doc("CAPI Destination", destination_name)
     if not destination.test_event_code or not destination.page_id:
         frappe.throw("Set a Page ID and Meta Test Event Code before testing the transport")
@@ -357,6 +381,8 @@ def test_destination(destination_name):
 def reconcile_make_receipt(event_name, receipt_json, reason):
     """Admin supplies the cached Make receipt; never sends or requeues an event."""
     frappe.only_for("System Manager")
+    if not settings_doc().enabled:
+        frappe.throw("Enable CAPI in CAPI Settings first")
     if not (reason or "").strip():
         frappe.throw("Explain where the receipt was obtained")
     frappe.db.sql("select name from `tabCAPI Conversion Event` where name=%s for update", event_name)
@@ -389,3 +415,10 @@ def reconcile_make_receipt(event_name, receipt_json, reason):
         "status": final_status, "response_summary": json.dumps(info),
         "detail": "Manually reconciled against a correlated Make receipt; no request sent"})
     return {"status": final_status, "events_sent": 0}
+
+
+@frappe.whitelist()
+def processing_enabled():
+    """Expose only the processing switch to forms; no settings or credentials."""
+    from capi.events import is_enabled
+    return bool(is_enabled())

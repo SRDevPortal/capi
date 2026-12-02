@@ -1,11 +1,16 @@
 import frappe
+from capi.events import is_enabled
 
 
 def protect_routing(doc, method=None):
+    if not is_enabled():
+        return
     fields = ("capi_destination",) if doc.doctype == "Chat Channel Account" else (
         "capi_conversion_channel", "capi_event_source_url", "capi_client_user_agent")
     old = doc.get_doc_before_save()
-    changed = any(doc.get(f) != (old.get(f) if old else None) for f in fields)
+    # These text fields can be None in stored/new documents and "" in defaults
+    # or form submissions. Both mean unset, not a routing override.
+    changed = any((doc.get(f) or "") != ((old.get(f) if old else None) or "") for f in fields)
     if changed and not getattr(frappe.flags, "in_install", False):
         if "System Manager" not in frappe.get_roles():
             frappe.throw("Only a System Manager may configure CAPI routing or conversion-channel overrides.")
