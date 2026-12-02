@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+
+# Local integration blueprints and setup artifacts
+/integrations/

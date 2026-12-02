@@ -42,3 +42,46 @@ assert.ok(http.headerParameters.parameters[0].value.includes("meta.access_token"
 assert.equal(workflow.settings.saveDataSuccessExecution, "none");
 assert.equal(workflow.settings.saveDataErrorExecution, "none");
 console.log("N8N Meta envelope: credentials required and excluded from forwarded event and validation output");
+
+const receiptCode = fs.readFileSync(path.join(root, "build-receipt.js"), "utf8").trim();
+assert.equal(receiptCode, workflow.nodes.find(n=>n.name==="Build Receipt").parameters.jsCode.trim());
+const receiptRun = new Function("$input", "$", receiptCode);
+const receipt = result => receiptRun({first:()=>({json:result})},()=>({first:()=>({json:{event_id:"E",config:{dataset_id:"123"}}})}))[0].json;
+for (const body of [{events_received:1,fbtrace_id:"trace"}, JSON.stringify({events_received:1,fbtrace_id:"trace"})]) {
+ const out=receipt({statusCode:200,body});
+ assert.equal(out.reply_status,200);
+ assert.equal(out.receipt.event_id,"E");
+ assert.equal(out.receipt.dataset_id,"123");
+ assert.equal(out.receipt.meta_response.events_received,1);
+ assert.equal(out.receipt.meta_warning_count,0);
+}
+const rejected=receipt({statusCode:400,body:{error:{code:190,message:"synthetic-secret",fbtrace_id:"trace"}}});
+assert.equal(rejected.receipt.meta_error_code,190);
+assert.ok(!JSON.stringify(rejected).includes("synthetic-secret"));
+assert.equal(receipt({statusCode:200,body:{events_received:1,messages:["Warning"]}}).receipt.meta_warning_count,1);
+for (const result of [{error:"Timeout synthetic-secret"},{statusCode:502,body:"<html>Bad gateway</html>"},{statusCode:200,body:[]}]) {
+ const out=receipt(result);
+ assert.equal(out.reply_status,502);
+ assert.equal(out.receipt.status,"Unknown");
+ assert.ok(!JSON.stringify(out).includes("synthetic-secret"));
+}
+assert.equal(workflow.nodes.find(n=>n.name==="CAPI Webhook").parameters.responseMode,"responseNode");
+assert.equal(workflow.nodes.find(n=>n.name==="CAPI Webhook").parameters.authentication,"headerAuth");
+assert.equal(workflow.nodes.find(n=>n.name==="Send to Meta").retryOnFail,false);
+assert.equal(workflow.nodes.find(n=>n.name==="Send to Meta").onError,"continueRegularOutput");
+assert.equal(workflow.nodes.find(n=>n.name==="Respond").parameters.responseBody,"={{ $json.receipt }}");
+assert.equal(workflow.connections["Valid Payload"].main[1][0].node,"Respond");
+assert.equal(workflow.active,false);
+console.log("N8N receipt: success, rejection, warnings, timeout and unreadable responses passed");
+
+for (const field of ["body", "data"]) {
+ for (const body of [{events_received:1,messages:["test_event_code does not match an active session"],fbtrace_id:"trace"},
+  JSON.stringify({events_received:1,messages:["test_event_code does not match an active session"],fbtrace_id:"trace"})]) {
+  const out=receipt({statusCode:200,[field]:body});
+  assert.equal(out.reply_status,200);
+  assert.equal(out.receipt.meta_http_status,200);
+  assert.equal(out.receipt.meta_response.events_received,1);
+  assert.equal(out.receipt.meta_warning_count,1);
+ }
+}
+console.log("N8N HTTP response compatibility: body/data, text/JSON, warnings preserved");

@@ -151,11 +151,11 @@ async function capi_filter_selections(frm) {
    const control = frappe.ui.form.make_control({parent: wrapper, render_input: true, df: {
     fieldtype: "MultiSelectList", fieldname: name + "_picker",
     label: __(frm.get_docfield(name).label),
-    description: name === "sales_types" ? __("Select existing SR Sales Type records.") : "",
+    description: __("Select values from this site’s Patient Encounter field."),
     placeholder: __("Select values"),
     get_data(txt) {
      return available.filter(v => v.toLowerCase().includes((txt || "").toLowerCase()))
-      .map(v => ({value: v, label: frappe.utils.escape_html(v), description: ""}));
+      .map(v => ({value: v, label: frappe.utils.escape_html(v), description: (choices[name] || []).includes(v) ? "" : __("Previously selected value is no longer valid. Remove it before saving.")}));
     },
     onchange() {
      if (!loading) return frm.set_value(name, (control.get_value() || []).join("\n"));
