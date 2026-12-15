@@ -1,4 +1,6 @@
 """Original acquisition is immutable in normal workflows."""
+from datetime import datetime
+
 import frappe
 from capi.events import is_enabled
 
@@ -113,7 +115,28 @@ def protect_customer(doc, method=None):
     if getattr(frappe.flags, "capi_correction", False) or doc.is_new():
         return
     old = doc.get_doc_before_save()
-    if old and any(doc.get(f) != old.get(f) for f in FIELDS):
+    if not old:
+        return
+    for field in FIELDS:
+        stored = old.get(field)
+        incoming = doc.get(field)
+        if incoming == stored:
+            continue
+
+        # Desk serializes Datetime as ISO text, including fractional seconds.
+        if field == "capi_captured_at" and isinstance(incoming, str) and incoming:
+            try:
+                incoming = datetime.fromisoformat(incoming)
+            except ValueError:
+                pass  # A malformed timestamp is a mismatch.
+
+        both_empty = incoming in (None, "") and stored in (None, "")
+        if incoming == stored or (both_empty and field != "capi_acquisition_status"):
+            doc.set(field, stored)
+            continue
+
+        if doc.doctype == "CRM Lead":
+            frappe.throw("Acquisition details differ from the saved lead. Reload the lead and reapply your changes.")
         frappe.throw("Use the audited CAPI acquisition correction action.")
 
 

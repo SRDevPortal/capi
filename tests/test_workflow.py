@@ -53,6 +53,40 @@ class WorkflowTests(unittest.TestCase):
                    source_encounter="ENC", docstatus=1,status="Paid",outstanding_amount=0,
                    currency="INR",grand_total=1200, **kw)
 
+    def acquisition_save(self, doctype="CRM Lead", **changes):
+        stored = Doc(capi_captured_at=datetime(2026, 12, 14, 13, 18, 14, 640064),
+                     capi_acquisition_status="Verified", capi_source_conversation="00993010",
+                     capi_ad_id=None, status="Fresh")
+        incoming = Doc(json.loads(json.dumps(stored, default=str)))
+        incoming.update(status="Follow up", capi_ad_id="")
+        incoming.update(changes)
+        incoming.doctype = doctype
+        incoming.is_new = lambda: False
+        incoming.get_doc_before_save = lambda: stored
+        incoming.set = incoming.__setitem__
+        attribution.protect_customer(incoming)
+        return incoming
+
+    def test_status_save_preserves_serialized_acquisition_values(self):
+        for doctype in ("CRM Lead", "Customer"):
+            with self.subTest(doctype=doctype):
+                doc = self.acquisition_save(doctype)
+                self.assertEqual(doc.status, "Follow up")
+                self.assertEqual(doc.capi_captured_at, datetime(2026, 12, 14, 13, 18, 14, 640064))
+                self.assertIsNone(doc.capi_ad_id)
+                self.assertEqual(doc.capi_source_conversation, "00993010")
+
+    def test_acquisition_guard_rejects_stale_or_changed_values(self):
+        for changes in (
+            {"capi_captured_at": "2026-12-14 13:18:14.640065"},
+            {"capi_captured_at": None}, {"capi_captured_at": "invalid"},
+            {"capi_source_conversation": "993010"}, {"capi_acquisition_status": "Unresolved"},
+        ):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "Reload the lead"):
+                self.acquisition_save(**changes)
+        with self.assertRaisesRegex(ValueError, "audited CAPI"):
+            self.acquisition_save("Customer", capi_destination="another destination")
+
     def test_payment_and_journal_targets(self):
         pe=Doc(doctype="Payment Entry",references=[Doc(reference_doctype="Sales Invoice",reference_name="A"),
              Doc(reference_doctype="Sales Invoice",reference_name="A"),
