@@ -23,6 +23,7 @@ class InstallationTests(unittest.TestCase):
         self.meta.has_field.return_value = True
         for name, value in (
             ("local", self.local), ("cache", self.cache), ("db", self.db),
+            ("get_all", MagicMock(return_value=[])),
             ("get_all_apps", MagicMock(return_value=["capi"])),
             ("get_installed_apps", MagicMock(return_value=["wa_chat_hub"])),
             ("get_meta", MagicMock(return_value=self.meta)),
@@ -53,6 +54,11 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(self.local.module_app["capi"], "capi")
 
         def create_fields(fields, **kwargs):
+            for name, (_, target) in install.ACQUISITION_REFERENCES.items():
+                lead = next(f for f in fields["CRM Lead"] if f["fieldname"] == name)
+                customer = next(f for f in fields["Customer"] if f["fieldname"] == name)
+                self.assertEqual((lead["fieldtype"], lead.get("options"), lead["read_only"]), ("Data", None, 1))
+                self.assertEqual((customer["fieldtype"], customer["options"]), ("Link", target))
             for definitions in fields.values():
                 for field in definitions:
                     if field.get("options", "").startswith("CAPI "):
